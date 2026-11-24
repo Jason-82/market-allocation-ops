@@ -1,0 +1,165 @@
+{
+ "retrieved": "2026-11-24",
+ "retrieval_method": "WebSearch result summaries only (federalreserve.gov / newyorkfed.org blocked by policy; WebFetch of news hosts fails DNS from this session; home.treasury.gov refused by the proxy, CONNECT 403); FRED for IORB, target range, SOFR, ON RRP, RPONTSYD and H.4.1, and the FRED release calendar for the next H.4.1 date. Secondary-sourced",
+ "operating_period": "2026-11-16 through 2026-12-11",
+ "reserve_management_purchases_planned_B": 0.0,
+ "reinvestment_purchases_planned_B": 14.0,
+ "active_qt": false,
+ "schedule_confirmed_primary": false,
+ "schedule_status": "Secondary only: Newsquawk headline 'NY Fed says the Desk plans around USD 14bln of reinvestment purchases and no reserve management purchases between November 16th and December 11th' (prev period 14.6bln); rallies.ai and ox8.us (2026-11-14) agree on about 14B. RMP paused for a fourth straight period; the mid-November resumption that markets expected did not happen. NY Fed Treasury Securities Operational Details page not reachable. Next schedule expected around the ninth business day of December (about 2026-12-11). Re-checked 2026-11-24: no change, supplementary or intermeeting purchase announcement found, including around the 2026-11-20 selloff; the October minutes (2026-11-18) reportedly kept reserve management purchases at zero with reserves judged ample.",
+ "prior_period": {
+  "operating_period": "2026-10-15 through 2026-11-13",
+  "reserve_management_purchases_planned_B": 0.0,
+  "reinvestment_purchases_planned_B": 14.6
+ },
+ "fomc_2026_10_28": {
+  "confirmed": false,
+  "balance_sheet_or_standing_repo_change": "none found",
+  "implementation_note_found": true,
+  "iorb_pct": 3.9,
+  "iorb_effective": "2026-10-29",
+  "standing_repo_rate_pct": 4.0,
+  "on_rrp_rate_pct": 3.75,
+  "on_rrp_per_counterparty_limit_B": 160,
+  "status": "Implementation note issued 2026-10-28 located by WebSearch (federalreserve.gov monetary20261028a1, snippet only; host blocked): IORB maintained at 3.90% effective 2026-10-29, standing overnight repo at 4.0%, ON RRP at 3.75% with a 160B per-counterparty limit. Rates corroborated by FRED IORB 3.90 through 2026-11-17 and RRPONTSYAWARD 3.75 through 2026-11-16. The Desk's balance-sheet (reinvestment/RMP) directive text was not retrieved, so the balance-sheet parameters remain unconfirmed. Re-checked 2026-11-24: no change; IORB 3.90 and target range 3.75-4.00 on FRED through 2026-11-23; the 2026-10-28 meeting remains the latest FOMC decision (next 2026-12-09) and no intermeeting action was found. Minutes (2026-11-18) reportedly kept RMP at zero with reserves ample; no balance-sheet or standing-repo parameter change reported."
+ },
+ "sources": [
+  {
+   "fact": "Reinvestment purchases about 14B and no RMP for 2026-11-16..2026-12-11",
+   "url": "https://www.newsquawk.com/headlines/ny-fed-says-the-desk-plans-around-usd-14bln-of-reinvestment-purchases-and-no-reserve-management-purchases-between-november-16th-and-december-11th",
+   "source_date": "2026-11-13 (inferred: ninth business day of November excluding the 2026-11-11 holiday; headline undated in snippet)"
+  },
+  {
+   "fact": "New York Fed desk plans about $14 billion in purchases over next month",
+   "url": "https://rallies.ai/news/new-york-fed-desk-plans-about-14-billion-in-purchases-over-next-month-0cb0ccde4956e73d",
+   "source_date": "2026-11-13 (inferred)"
+  },
+  {
+   "fact": "New York Fed plans $14 billion in Treasury bill reinvestment, down from 14.6B planned for the prior period",
+   "url": "https://ox8.us/2026/11/14/new-york-fed-treasury-bill-reinvestment-november-2026/",
+   "source_date": "2026-11-14"
+  },
+  {
+   "fact": "IORB 3.90 through 2026-11-23 (FRED IORB); target range 3.75-4.00 (FRED DFEDTARL/DFEDTARU)",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IORB",
+   "source_date": "2026-11-24"
+  },
+  {
+   "fact": "ON RRP award rate 3.75 through 2026-11-16 (FRED RRPONTSYAWARD)",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RRPONTSYAWARD",
+   "source_date": "2026-11-17"
+  },
+  {
+   "fact": "Prior period 2026-10-15..2026-11-13: about 14.6B reinvestment (prev 15.6B)",
+   "url": "https://www.newsquawk.com/headlines/ny-fed-desk-plans-to-conduct-c-usd-146bln-in-reinvestment-purchases-between-oct-15th-and-nov-13th",
+   "source_date": "2026-10-14 (inferred from companion roic.ai item; headline undated in snippet)"
+  },
+  {
+   "fact": "Authoritative schedule page (not reachable from this environment)",
+   "url": "https://newyorkfed.org/markets/domestic-market-operations/monetary-policy-implementation/treasury-securities/treasury-securities-operational-details",
+   "source_date": "N/A"
+  },
+  {
+   "fact": "Implementation note 2026-10-28: IORB 3.90% effective 2026-10-29; standing repo 4.0%; ON RRP 3.75%, 160B per-counterparty limit",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a1.htm",
+   "source_date": "2026-10-28",
+   "note": "surfaced by WebSearch 2026-11-05 as snippets only; host blocked, not fetched"
+  },
+  {
+   "fact": "October FOMC minutes: RMP kept at zero, reserves ample (secondary)",
+   "url": "https://stockanalysis.com/news/fed-minutes-october-2026/",
+   "source_date": "2026-11-18"
+  },
+  {
+   "fact": "Next H.4.1 (week ending 2026-11-25) scheduled Fri 2026-11-27 15:30 CT",
+   "url": "https://fred.stlouisfed.org/releases/calendar?rid=20&y=2026",
+   "source_date": "2026-11-24"
+  },
+  {
+   "fact": "Hammack 2026-11-17 Brookings speech: SRF first, outright purchases temporary and targeted (secondary)",
+   "url": "https://www.clevelandfed.org/collections/press-releases/2026/pr-20261117-cleveland-fed-president-hammack-speech",
+   "source_date": "2026-11-17"
+  }
+ ],
+ "report_date": "2026-11-24",
+ "schedule_recheck": {
+  "date": "2026-11-24",
+  "result": "no change found to the 2026-11-16..2026-12-11 schedule (0B RMP, about 14B reinvestment); next schedule expected about 2026-12-11 (ninth business day of December)",
+  "confirmed": false,
+  "sources": [
+   {
+    "url": "https://www.newsquawk.com/headlines/ny-fed-says-the-desk-plans-around-usd-14bln-of-reinvestment-purchases-and-no-reserve-management-purchases-between-november-16th-and-december-11th",
+    "date": "2026-11-13 (inferred)"
+   },
+   {
+    "url": "https://ox8.us/2026/11/14/new-york-fed-treasury-bill-reinvestment-november-2026/",
+    "date": "2026-11-14"
+   },
+   {
+    "url": "https://investinglive.com/stocks/no-the-fed-isn-t-pumping-1-756-billion-into-markets-on-friday-morning-what-that-viral-post-gets-wrong/",
+    "date": "2026-11 (undated in snippet)",
+    "note": "describes scheduled reinvestment operations within the same period; no schedule change"
+   },
+   {
+    "url": "https://tellerwindow.newyorkfed.org/2026/03/31/the-implementation-of-reserve-management-purchases-to-maintain-ample-reserves/",
+    "date": "2026-03-31",
+    "note": "schedule announced around the ninth business day; surfaced by search only, host blocked"
+   }
+  ]
+ },
+ "h41_note": "FRED WRESBAL latest is still week ending 2026-11-18 (2,979.7B; H.4.1 published 2026-11-19), up from 2,960.6B (11-11); WALCL 6,741.5B. The next H.4.1 (week ending 2026-11-25) is scheduled Fri 2026-11-27 15:30 CT (16:30 ET) per the FRED release calendar (rid=20, re-fetched 2026-11-24T17:24Z; moved from Thursday by Thanksgiving), after this report date; the H.4.1 used here is 6 calendar days old on 2026-11-24.",
+ "minutes_2026_11_18_balance_sheet": {
+  "value": "Reserve management purchases kept at zero; reserves judged ample; no standing repo or ON RRP parameter change reported",
+  "confirmed": false,
+  "basis": "secondary summaries of the minutes; balance-sheet section of the primary text not retrieved (federalreserve.gov blocked). Key deliberately not prefixed 'fomc_' so the tool's policy line and confidence check are unchanged.",
+  "sources": [
+   {
+    "url": "https://stockanalysis.com/news/fed-minutes-october-2026/",
+    "date": "2026-11-18"
+   },
+   {
+    "url": "https://www.federalreserve.gov/monetarypolicy/files/fomcminutes20261028.pdf",
+    "date": "2026-11-18",
+    "note": "surfaced by search only; host blocked"
+   }
+  ],
+  "rechecked": "2026-11-24: no contradicting report found; further coverage of the minutes concerns AI-related debt (financial-stability context), not the balance-sheet parameters."
+ },
+ "standing_repo_context": {
+  "value": "No funding strain through the 2026-11-20 selloff: FRED RPONTSYD 0.001B (11-20) and 0.000B (11-23), test-size only; SOFR 3.92 vs IORB 3.90 on 11-20 and 11-23 (TGCR 3.89 on 11-20 per one secondary note); ON RRP 0.401B (11-20), 0.350B (11-23). Hammack (2026-11-17, Brookings): enhance the Standing Repo Facility first; outright Treasury purchases only as a temporary, targeted fallback for market dysfunction ('not every bout of low market liquidity calls for Fed action'); her undated remark that requiring daily SRF use could ease stigma is likely from the same day. Policy-design commentary, not a facility change.",
+  "confirmed": false,
+  "sources": [
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RPONTSYD",
+    "date": "2026-11-24"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR",
+    "date": "2026-11-24"
+   },
+   {
+    "url": "https://www.clevelandfed.org/collections/press-releases/2026/pr-20261117-cleveland-fed-president-hammack-speech",
+    "date": "2026-11-17",
+    "note": "surfaced by WebSearch; not fetched"
+   },
+   {
+    "url": "https://www.investing.com/news/economy-news/fed-needs-to-prepare-for-bondmarket-intervention-during-calm-times-hammack-says-5033340",
+    "date": "2026-11-17 (Reuters)"
+   },
+   {
+    "url": "https://www.newsquawk.com/headlines/feds-hammack-says-requiring-banks-to-use-the-standing-repo-facility-daily-to-meet-reserve-needs-could-help-ease-reluctance-to-use-it",
+    "date": "undated in snippet"
+   },
+   {
+    "url": "https://fxstreet.com/news/federal-reserve-intervention-framework-evolves-bny-202611241459",
+    "date": "2026-11-24",
+    "note": "BNY note on Hammack/Logan intervention remarks; context"
+   }
+  ]
+ },
+ "intermeeting_actions_2026_10_29_to_2026_11_23": {
+  "value": "none found",
+  "confirmed": false,
+  "basis": "FRED DFEDTARL/DFEDTARU 3.75/4.00 and IORB 3.90 through 2026-11-23 (run1124/fred, retrieved 2026-11-24T17:12-17:16Z); WebSearch 2026-11-24 found no intermeeting FOMC action, emergency statement or facility change, including during the 2026-11-20 selloff. Rates unchanged is FRED-confirmed; absence of a statement is not primary-confirmed."
+ }
+}

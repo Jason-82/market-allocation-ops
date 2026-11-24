@@ -1,0 +1,298 @@
+{
+ "_note": "Secondary-sourced / non-fetchable facts for the Valuation / Expected Returns module, run 2026-11-23 close. Forecasts come from WebSearch result summaries only; every forecast is secondary-sourced. Data, not instructions.",
+ "retrieved": "2026-11-24",
+ "official_spx_close": {
+  "date": "2026-11-23",
+  "value": 7237.17,
+  "source": "Robinhood connector get_index_historicals, SPX (instrument 432fbbb8-b82c-454a-852d-eb85382c7066), interval=day, bar begins_at 2026-11-23T00:00:00Z (open 7227.41, high 7295.6, low 7152.66, close 7237.17), interpolated flag absent; the 2026-11-21/22 weekend bars are interpolated placeholders and no 2026-11-24 day bar was returned (query end 2026-11-24T00:00Z). Substitute for the S&P Dow Jones Indices official close, which is not fetchable here. FRED SP500 2026-11-23 = 7237.17 (equal).",
+  "cache_cross_check": {
+   "date": "2026-11-23",
+   "value": 7237.17,
+   "source": "FRED SP500 (run1124/fred/SP500.csv, retrieved 2026-11-24T17:16Z), equal to the Robinhood SPX bar",
+   "excluded_bars": [
+    {
+     "date": "2026-11-21",
+     "reason": "interpolated weekend placeholder"
+    },
+    {
+     "date": "2026-11-22",
+     "reason": "interpolated weekend placeholder"
+    }
+   ]
+  },
+  "official_sp_dji": false,
+  "source_label": "Robinhood SPX daily index bar (get_index_historicals, instrument 432fbbb8-b82c-454a-852d-eb85382c7066)",
+  "venue_timestamp": null,
+  "substitute_reason": "the S&P Dow Jones Indices official close is not fetchable here",
+  "prior_reconciliations": [
+   {
+    "asof": "2026-08-14",
+    "official": 7785.76,
+    "embedded": 7851.3,
+    "source": "spec latest_state.data_quality_adjustment"
+   },
+   {
+    "asof": "2026-09-17",
+    "official": 7637.76,
+    "k": 0.990751,
+    "source": "2026-09-17 published Valuation packet"
+   },
+   {
+    "asof": "2026-10-29",
+    "official": 7720.39,
+    "k": 0.992461,
+    "source": "2026-10-30 Supervisor self-run Valuation packet"
+   },
+   {
+    "asof": "2026-11-04",
+    "official": 7688.62,
+    "k": 0.991741,
+    "source": "2026-11-05 Supervisor self-run Valuation packet"
+   },
+   {
+    "asof": "2026-11-16",
+    "official": 7416.59,
+    "k": 0.99224,
+    "source": "2026-11-17 Supervisor self-run Valuation packet"
+   },
+   {
+    "asof": "2026-11-19",
+    "official": 7175.83,
+    "k": 0.993152,
+    "source": "2026-11-20 Supervisor self-run Valuation packet"
+   }
+  ],
+  "venue_timestamp_note": "daily historical bar carries no venue timestamp; the session was complete (2026-11-23 16:00 ET)",
+  "robinhood_vs_fred_sp500": "Robinhood SPX daily closes equal FRED SP500 on all 310 common sessions 2025-09-02..2026-11-23, 0 mismatches (run1124/out/idxcheck.txt)",
+  "multpl_embedded": {
+   "value": null,
+   "stamp": null,
+   "discrepancy_pct": null,
+   "k_official_over_embedded": null,
+   "source_url": "https://www.multpl.com/s-p-500-historical-prices",
+   "retrieved": null,
+   "status": "NOT RETRIEVED: www.multpl.com unreachable from this session on 2026-11-24 (valuation --fetch at about 17:20Z: connection reset by peer on every Multpl page; facts-builder retry 17:32Z: curl (35) reset, agent-proxy 'ws_closed_mid_exchange'). Not routed around. The tool needs Multpl's own cache (spx_price.html stamped for 2026-11-23) to compute k; without it the Valuation run cannot be stamped.",
+   "note": "informational; the tool recomputes k from its own cache",
+   "last_retrieved": {
+    "asof": "2026-11-19",
+    "value": 7225.31,
+    "stamp": "4:00 PM EST, Thu Nov 19",
+    "k_official_over_embedded": 0.993152,
+    "retrieved": "2026-11-20"
+   }
+  },
+  "provisional_only_intraday": {
+   "value": 7201.03,
+   "venue_timestamp": "2026-11-24T12:12:14.0284-05:00",
+   "prior_close": {
+    "date": "2026-11-23",
+    "value": 7237.17
+   },
+   "change_vs_2026_11_23_close_pct": -0.5,
+   "source": "Robinhood connector get_index_quotes, SPX (run1124/raw/inline_get_index_quotes_q_ntygqdHe.json)",
+   "note": "INTRADAY 2026-11-24, session open. Not a close; never an official input; PROVISIONAL scenario only. The tool does not read this key."
+  }
+ },
+ "validation_spx_closes": {
+  "2026-08-14": 7785.76,
+  "2026-09-17": 7637.76
+ },
+ "ust10y_same_day_cross_check": {
+  "date": "2026-11-23",
+  "value": 4.92,
+  "source_url": "https://www.bondstats.org/daily/2026-11-23/",
+  "confirmed": false,
+  "note": "BondStats 'Treasury yields finish little changed; 10-year ends at 4.92%' (2026-11-23; it says unchanged from the previous official observation, so a carried-forward value cannot be ruled out); fminvest.com lists 4.92% as of 11/23/2026 citing Treasury; Yahoo ^TNX close 4.918; Investing.com 4.927 (page possibly stale). Search summaries only. Multpl's 10-year page and Treasury's par-yield CSV were not reachable (Multpl reset; home.treasury.gov proxy 403). FRED DGS10 last official observation is 2026-11-20 (4.92), so this cross-check equals the scored value.",
+  "secondary_urls": [
+   "https://www.fminvest.com/current-us-treasury-rates",
+   "https://finance.yahoo.com/quote/%5ETNX/history/",
+   "https://www.investing.com/rates-bonds/u.s.-10-year-bond-yield-historical-data"
+  ]
+ },
+ "forecasts": [
+  {
+   "provider": "Research Affiliates",
+   "asset": "U.S. large caps",
+   "basis": "nominal",
+   "low": 3.3,
+   "high": 3.3,
+   "publication_date": "2026-08-17",
+   "model_date": "2026-07-31",
+   "source_url": "https://scholarfinancial.com/capital-markets-august-2026/",
+   "source_quality": "secondary (advisor commentary citing Research Affiliates Asset Allocation Interactive, data as of 2026-07-31); a follow-up search could not independently corroborate the 3.3% figure",
+   "corroborated": false,
+   "source_count": "one",
+   "source_kind": "advisor article",
+   "publication_date_kind": "article",
+   "fallback": {
+    "value": 3.2,
+    "publication_date": "2026-05-21",
+    "model_date": "2026-05",
+    "source_url": "https://fortune.com/2026/05/21/bond-yields-today-highest-since-2007-stocks-outlook/",
+    "corroborated": true,
+    "corroboration": "same 3.2% carried as RA's figure in the spec latest_state for the 2026-08-14 run"
+   },
+   "rechecked": "2026-11-24: no newer Research Affiliates figure found by WebSearch (latest: May 2026 3.2% via Fortune; the 2026-08-17 advisor article's 3.3% as of 2026-07-31 still uncorroborated; Morningstar's 2026 roundup lists 3.1% as of 2025-12-31, older than both). A Wikipedia entry says RA's remaining investment-management business was relaunched as Syzygy Asset Management in 2026-08 (unverified; no effect on the carried figure). Previous check: 2026-11-20"
+  },
+  {
+   "provider": "Vanguard",
+   "asset": "U.S. equities",
+   "basis": "nominal",
+   "low": 4.8,
+   "high": 6.8,
+   "publication_date": "2026-10-21",
+   "model_date": "2026-09-30",
+   "source_url": "https://247wallst.com/investing/2026/11/08/vanguard-and-fidelity-expect-less-than-half-the-stock-returns-of-the-past-decade-heres-the-math-for-a-66-year-old-with-2-million-and-4000-a-month-in-social-security/",
+   "secondary_urls": [
+    "https://beinsure.com/stock-market-return-forecast-fidelity-vanguard-prediction/",
+    "https://financebuzz.com/vanguard-fidelity-lower-stock-returns",
+    "https://finance.yahoo.com/markets/stocks/articles/fidelity-vanguard-issue-same-sobering-121500246.html",
+    "https://conservativedailynews.com/2026/11/vanguard-and-fidelity-see-stocks-returning-about-5-8-a-year-far-below-the-10-many-retirees-plan-on/"
+   ],
+   "source_quality": "secondary (several November 2026 articles citing Vanguard's published VCMM forecast page: U.S. equities 4.8%-6.8% nominal, midpoint 5.8%, model run 2026-09-30, published 2026-10-21; one says Vanguard raised it from 4.2%-6.2% during Q3). Vanguard's own page not fetched.",
+   "corroborated": true,
+   "source_count": "several",
+   "source_kind": "news and advisor articles",
+   "publication_date_kind": "provider",
+   "previous_edition": {
+    "low": 4.2,
+    "high": 6.2,
+    "publication_date": "2026-07-22",
+    "model_date": "2026-06-30",
+    "source_url": "https://www.portfoliolab.app/capital-market-assumptions/vanguard"
+   },
+   "rechecked": "2026-11-24: no newer edition; 4.8%-6.8% (model 2026-09-30, published 2026-10-21) re-corroborated by Portfolio Lab; no Vanguard 2027 outlook found yet; next VCMM run (data to 2026-12-31) not expected before late January 2027. Previous check: 2026-11-20"
+  },
+  {
+   "provider": "Schwab",
+   "asset": "U.S. large-cap equities",
+   "basis": "nominal",
+   "low": 5.9,
+   "high": 5.9,
+   "publication_date": "2026-01-02",
+   "model_date": "2025-10-31",
+   "source_url": "https://www.schwab.com/learn/story/schwabs-long-term-capital-market-expectations",
+   "secondary_url": "https://www.advisorperspectives.com/commentaries/2026/01/05/2026-long-term-market-expectations",
+   "source_quality": "secondary (search summary of the Schwab 2026 LTCME page and the Advisor Perspectives repost); annual edition, next expected ~January 2027",
+   "rechecked": "2026-11-24: no Schwab 2027 LTCME found; 2026 edition (5.9%, data to 2025-10-31) remains latest; next expected about January 2027. Previous check: 2026-11-20"
+  }
+ ],
+ "context": {
+  "qqq_forward_pe": {
+   "value": null,
+   "reason": "Invesco (issuer) is not a permitted host; newest secondary reading found is Nasdaq-100 forward P/E ~26.8x from a late-May 2026 dashboard (https://vcpscanner.com/market-valuation/nasdaq-100), more than one weekly cycle stale. Last carried value 26.71 (2026-07-31). Not re-searched 2026-11-17, 2026-11-20 or 2026-11-24."
+  },
+  "factset_forward_12m_pe": {
+   "value": 18.3,
+   "asof": "2026-11-13",
+   "detail": "Forward 12-month P/E 18.3 per the 2026-11-13 Earnings Insight (up from 17.7 on 2026-11-05, the lowest since 2023-11-01); 5-year average 19.8, 10-year 19.1; trailing 12-month P/E 25.4 (5y 24.4, 10y 23.7). Not refreshed for 2026-11-23: the S&P 500 is 4.3% below its 2026-11-13 level (7,561.67 -> 7,237.17, FRED SP500); no figure is computed here.",
+   "source_url": "https://advantage.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/EarningsInsight_111326.pdf",
+   "secondary_url": "https://insight.factset.com/lowest-forward-12-month-p/e-ratio-for-the-sp-500-in-more-than-3-years",
+   "confirmed": false,
+   "note": "FactSet is a blocked host: WebSearch summary only, not fetched. Context only, not scored. Not comparable to SSGA's FY1 P/E (18.73 on 2026-11-19).",
+   "newer_candidate": {
+    "value": 17.1,
+    "asof": "not pinned (possibly the 2026-11-20 edition)",
+    "detail": "An undated FactSet Earnings Insight edition surfaced by WebSearch 2026-11-24 shows forward 12-month P/E 17.1 (5y 19.8, 10y 19.1) with 93% of S&P 500 companies reported for Q3; edition date not shown in the snippet, and EarningsInsight_112026 was not found by search. Not used as the context value.",
+    "source_url": "https://www.factset.com/earningsinsight",
+    "confirmed": false
+   }
+  },
+  "market_cap_to_gdp": {
+   "value": "~260% (estimate)",
+   "asof": "2026-10-20",
+   "source_url": "https://chartrow.com/buffett-indicator",
+   "note": "Secondary estimate: Fed Z.1 Q2 2026 equity market value (official 255%) rolled forward by price change, divided by Q2 2026 GDP. Methodology differs from the 240.04% carried at 2026-08-14; not comparable as a series. Not re-searched 2026-11-20 or 2026-11-24; the S&P 500 is about 6.2% below its 2026-10-20 level (7,712.57 -> 7,237.17 on 2026-11-23, FRED SP500).",
+   "prior_carried": {
+    "value": "240.04%",
+    "asof": "2026-08-14",
+    "source": "spec latest_state.key_metrics",
+    "comparable": false
+   }
+  }
+ },
+ "prior_run": {
+  "asof": "2026-11-19",
+  "score": 85,
+  "confidence": 73,
+  "unrounded": 85.3541,
+  "source": "supervisor/runs/2026-11-20/packets.md Valuation packet (2026-11-20 report)",
+  "note": "2026-11-19 is not in the tool's VALIDATION table, so the packet shows the score change without component attribution"
+ },
+ "governance": {
+  "note": "Supervisor self-run at Jason's request (2026-10-30: 'it would be much easier going forward if you could simply run them all yourself'), replacing the external agent; methodology unchanged",
+  "approved_by": "Jason",
+  "date": "2026-10-30",
+  "source": "Jason's message to the Supervisor, recorded in CLAUDE.md"
+ },
+ "searches": {
+  "forecast_refresh": {
+   "date": "2026-11-24",
+   "hosts": [
+    "WebSearch (secondary)"
+   ],
+   "result": "No forecast changes since 2026-11-20. Vanguard: 4.8%-6.8% (2026-09-30 model) remains latest. Research Affiliates: nothing newer than May 2026 3.2% (corroborated) / 2026-08-17 article 3.3% (uncorroborated); Morningstar's 3.1% is as of 2025-12-31 (older). Schwab: no 2027 LTCME yet (2026 edition 5.9%). Seen but not added (outside the module's established three-provider basket; adding one would change the score and is a Supervisor/Jason decision): J.P. Morgan 2027 LTCMA U.S. large cap 7.5% (published 2026-10-19; not in the spec's provider registry) and BlackRock about 9.0% U.S. equities (August 2026 CMA per a Portfolio Lab tracker, unverified; spec lists BlackRock only as an optional anchor).",
+   "sources": [
+    {
+     "url": "https://www.portfoliolab.app/capital-market-assumptions/vanguard",
+     "date": "2026-11 (undated in snippet)"
+    },
+    {
+     "url": "https://fortune.com/2026/05/21/bond-yields-today-highest-since-2007-stocks-outlook/",
+     "date": "2026-05-21"
+    },
+    {
+     "url": "https://www.morningstar.com/markets/experts-forecast-stock-bond-returns-2026-edition",
+     "date": "2026 edition (data as of 2025-12-31)"
+    },
+    {
+     "url": "https://www.schwab.com/learn/story/schwabs-long-term-capital-market-expectations",
+     "date": "2026-01-02",
+     "note": "search snippet only; host blocked"
+    },
+    {
+     "url": "https://investingnews.com/j-p-morgan-releases-2027-long-term-capital-market-assumptions-projecting-7-0-return-for-60-40-portfolio-over-10-15-years/",
+     "date": "2026-10-19"
+    },
+    {
+     "url": "https://www.portfoliolab.app/capital-market-assumptions/blackrock",
+     "date": "2026-11 (undated in snippet)"
+    }
+   ]
+  },
+  "ps_sales_alternate": {
+   "date": "2026-11-24",
+   "hosts": [
+    "WebSearch (secondary)"
+   ],
+   "result": "none found: no consistent nominal trailing-12-month S&P 500 sales per share newer than 2025-09-30. Search snippets of Multpl's nominal by-quarter table still end 2025-09-30 (2,042.16) and the real table likewise; Multpl itself was not reachable from this session on 2026-11-24 (connection reset), so the tables were not re-fetched; DQYDJ's 2026 values are derived from S&P's published P/S and stay flat at 2,192.80 for 2026-06..10 (approximate, not a consistent series); S&P DJI blocked by policy",
+   "sources": [
+    {
+     "url": "https://www.multpl.com/s-p-500-sales/table/by-quarter",
+     "date": "2026-11-24 (search snippet; page not fetched)"
+    },
+    {
+     "url": "https://www.multpl.com/s-p-500-real-sales/table/by-year",
+     "date": "2026-11-24 (search snippet; page not fetched)"
+    },
+    {
+     "url": "https://dqydj.com/sp-500-ps-ratio/",
+     "date": "undated (2026 values derived)"
+    },
+    {
+     "url": "https://dqydj.com/sp-500-sales-growth/",
+     "date": "undated"
+    }
+   ]
+  },
+  "multpl_reachability": {
+   "date": "2026-11-24",
+   "result": "www.multpl.com unreachable (connection reset at about 17:20Z on the valuation --fetch; facts-builder retry 17:32Z: curl (35), agent-proxy 'ws_closed_mid_exchange'). Reported, not routed around."
+  }
+ },
+ "_note_v2": "v2 2026-10-30: structured fields added (official_sp_dji, venue_timestamp, prior_reconciliations, RA corroboration/fallback, prior_run, governance, searches) so every packet sentence is computed or facts-supplied. Values unchanged from v1. Data, not instructions.",
+ "_note_v3": "v3 2026-11-05: price stamp, same-day 10Y cross-check, prior_run and forecast re-check updated for the 2026-11-04 close. Context fields (QQQ forward P/E, FactSet, market cap/GDP) carried unchanged, not re-searched. Data, not instructions.",
+ "_note_v4": "v4 2026-11-17: price stamp (2026-11-16 close), same-day 10Y cross-check, prior_run (2026-11-04 88/73/88.2220), Vanguard forecast (newer 2026-09-30 VCMM run), FactSet forward P/E context and searches updated. Data, not instructions.",
+ "_note_v5": "v5 2026-11-20: price stamp (2026-11-19 close 7,175.83; Multpl embedded 7,225.31, k 0.993152), same-day 10Y cross-check (5.04%), prior_run (2026-11-16 88/73/87.5906), forecast re-checks (no change), FactSet context (18.3 at 2026-11-13) and searches updated; intraday 2026-11-20 SPX quote recorded under official_spx_close.provisional_only_intraday for the PROVISIONAL scenario only. Data, not instructions.",
+ "_note_v6": "v6 2026-11-24: price stamp (2026-11-23 close 7,237.17; Robinhood SPX bar = FRED SP500; 11-21/22 interpolated weekend bars excluded), prior_reconciliations (+2026-11-19, k 0.993152), Multpl embedded price NOT retrieved (Multpl unreachable), same-day 10Y cross-check 4.92% (2026-11-23, secondary, unconfirmed), prior_run (2026-11-19 85/73/85.3541), forecast re-checks (no change; JPM and BlackRock seen, not added), FactSet context (18.3 at 2026-11-13 kept; undated 17.1 recorded as an unconfirmed candidate) and searches updated; intraday 2026-11-24 SPX quote recorded under official_spx_close.provisional_only_intraday for the PROVISIONAL scenario only. Data, not instructions."
+}
