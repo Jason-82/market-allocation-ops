@@ -140,6 +140,36 @@ LEDGER_2026_11_19:
     - "Current Trust 1 / Trust 2 / Roth robo balances (still 2026-08-24 values)."
     - "Tax figures: amounts paid for other years and the 2021 amount to keep earmarked."
 
+LEDGER_2026_11_24:
+  reported_by: "Jason, 2026-11-30 (about 12:20 CT), from memory"
+  contribution:
+    date: "2026-11-24"
+    source_report: "Supervisor run 2026-11-24 (Q94 M43 L39 S56 V85 carried; overall 68.1; 0.65x)"
+    recommended: {total: 143000, core_to_robo: 107250, manual_sleeve: 35750}
+    core_to_robo: 100000
+    core_to_robo_status: "Reported by Jason: '$100,000 to the robo-advisor'; 7,250 below the plan."
+    core_destination: "Not stated. The plan was Jason Individual (5.69% robo cash); assumed Individual pending confirmation."
+    manual_sleeve_recorded: 35750.00
+    manual_sleeve_status: |
+      Jason: "I think it was just as you suggested." He recalled QQQM ~6,800 and two other lines,
+      ~4,441 and ~9,494, which match the plan's QQQM 6,846.82, DFIV 4,441.79 and DISV 9,494.00. He did
+      not recall the total ("25,000 or something like that, whatever you suggested"); the plan was
+      35,750.00. Recorded at the plan's dollars; fills, share counts and the exact total are
+      unconfirmed. A positions screenshot would settle it.
+    sleeve_orders_planned: {QQQM: 6846.82, QUAL: 2785.08, DFAC: 1404.15, DUHP: 844.25, SPMO: 1600.96, DISV: 9494.00, DFIV: 4441.79, DFEV: 8332.95}
+    plan_reference_prices_1325CT: {QQQM: 263.1524, QUAL: 54.06, DFAC: 42.90, DUHP: 40.685, SPMO: 121.75, DISV: 39.8108, DFIV: 53.75, DFEV: 36.37}
+  total_recorded: 135750.00
+  actual_split: "100,000 : 35,750 = 73.7 : 26.3 (plan 75 : 25)"
+  deployable_cash_after: 6169222.69
+  deployable_cash_basis: "6,304,972.69 less 100,000 (robo) and 35,750 (sleeve at the plan's dollars; unconfirmed)"
+  weekly_baseline: 220000
+  tax_reserve: "1,000,000 still earmarked (2021 bill pending IRS review)"
+  sleeve_share_counts:
+    as_of_2026_11_17_screenshot: {QQQM: 192.9333, QUAL: 422.175, DFAC: 414.959, DUHP: 451.3123, SPMO: 92.0162, DISV: 1048, DFIV: 632, DFEV: 651}
+    est_added_2026_11_24: {QQQM: 26.0185, QUAL: 51.5183, DFAC: 32.7308, DUHP: 20.7509, SPMO: 13.1496, DISV: 238.4780, DFIV: 82.6380, DFEV: 229.1160}
+    est_after_2026_11_24: {QQQM: 218.9518, QUAL: 473.6933, DFAC: 447.6898, DUHP: 472.0632, SPMO: 105.1658, DISV: 1286.4780, DFIV: 714.6380, DFEV: 880.1160}
+    basis: "11-17 screenshot counts plus the plan's dollars divided by the 13:25 CT reference prices. An estimate: actual fills and whole-share rounding are unconfirmed."
+
 deployment_horizon:
   weekly_baseline: 215000
   superseded_baseline_2026_08_24: 250000
