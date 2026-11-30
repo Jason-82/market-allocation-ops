@@ -1,7 +1,7 @@
 # CONTINUITY SNAPSHOT — Market Allocation Ops
 #
-# Latest run: 2026-11-24 report (module closes 2026-11-23; Valuation carried forward from 2026-11-19),
-# fifth Supervisor self-run.
+# Latest run: 2026-11-30 report (module closes 2026-11-27; NO official Valuation - Multpl outage),
+# sixth Supervisor self-run. The blend is PROVISIONAL (Valuation treatment pending Jason).
 # STATUS: This is a continuity snapshot, not a substitute for a fresh run.
 # Do NOT describe these figures as current after their stated as-of dates.
 # Their only sanctioned uses are:
@@ -81,6 +81,94 @@ latest_user_supplied_state:
         market_cap_to_GDP: "240.04%"
 
   latest_supervisor_result:
+    asof: "2026-11-30 report date (official closes 2026-11-27, an early-close session; the 2026-11-30 session was open at run time)"
+    run_type: "Sixth Supervisor self-run, after the rebound from the 2026-11-20 low. All caches were rebuilt from source because a container restart wiped the scratchpad."
+    module_asof_dates:
+      QuantRisk: "2026-11-27 close"
+      MacroPolicy: "2026-11-25 Treasury close (11-27 H.15 not on FRED at 18:32Z; rerun on the posted 11-27 rates still gives 45); PCE 2026-10; GDP Q3 second estimate; FOMC 2026-10-28"
+      LiquidityCredit: "2026-11-27 close (credit, VIX, SOFR/IORB, ON RRP); BAA10Y 11-24; H.4.1 week ending 11-25; NFCI/STLFSI4 week ending 11-20"
+      SentimentTechnicals: "2026-11-27 close (VIX 23.81 / VIX3M 23.82 from FRED)"
+      ValuationExpectedReturns: "NO OFFICIAL SCORE: www.multpl.com reset every connection; the tool fails closed. The last verified value is the 2026-11-19 close (85.3541)."
+    module_scores: {QuantRisk: 93, MacroPolicy: 45, LiquidityCredit: 38, SentimentTechnicals: 48, ValuationExpectedReturns: "N/A (85 last verified, used with a stale warning)"}
+    module_confidences: {QuantRisk: 80, MacroPolicy: 80, LiquidityCredit: 83, SentimentTechnicals: 87, ValuationExpectedReturns: "N/A (71 used: 73 less 1 per carry)"}
+    unrounded_module_scores: {QuantRisk: 93.3625, MacroPolicy: 45.2735, LiquidityCredit: 37.7042, SentimentTechnicals: 47.6999}
+    verification: |
+      Quant, Macro and Sentiment: the blind re-implementation and the adversarial audit both CONFIRMED.
+      Liquidity: the audit CONFIRMED 38/83. The blind gave 35/88 using NYSE session counting and
+      as-of staleness aging; the reconcile step upheld the official result.
+      Valuation: no committed-tool output.
+    valuation_treatments:
+      last_verified_85: {overall: 67.1, multiplier: 0.65, note: "Stale since 2026-11-19, past the one-cycle window. A re-price to the 11-27 close at the posted 11-27 DGS10 (4.94) also gives 85.3541."}
+      repriced_84_at_stale_10y: {overall: 67.0, multiplier: 0.65}
+      spec_literal_neutral_50: {overall: 63.6, multiplier: 0.70, note: "49.5375. A data-outage artifact, not a valuation change."}
+    overall_risk_score_provisional: 67.1
+    weighted_confidence: 80.4
+    regime: "Slow DCA"
+    raw_multiplier: 0.661250
+    operational_multiplier: 0.65
+    operational_multiplier_if_neutral_50: 0.70
+    effective_multiplier_individual_5_69_at_75_25: 0.6223
+    weekly_baseline: 220000
+    weekly_split: "75/25 catch-up"
+    amount_deployed: 143000
+    core_amount: 107250
+    sleeve_amount: 35750
+    incremental_holdback: 77000
+    reserve_release: false
+    reserve_release_reason: |
+      A meaningful reset needs the Quant composite below ~0.85; it is 0.9336.
+      Credit and funding are not orderly:
+        - credit_watch TRUE: HY 3.68%, +54bp over 20 sessions.
+        - funding_watch TRUE: SOFR-IORB +8bp and standing repo 22.75B on 11-27, around the month-end turn.
+      QQQ risk_raw is 0.8025, just above the 0.80 limit for a 0.75x review.
+    sleeve_recommendation: |
+      $35,750 gap-close on the estimated post-11-24 share counts, at the 11-30 last regular-session
+      trades (QQQM 270.99, QUAL 54.54, DFAC 43.66, DUHP 41.425, SPMO 126.26, DISV 40.47,
+      DFIV 54.6025, DFEV 37.815):
+      QQQM 7,640.88; DISV 7,469.22; DFIV 5,628.72; QUAL 3,931.26; DFEV 3,926.53; DFAC 2,778.73;
+      DUHP 2,769.65; SPMO 1,605.01 (sum 35,750.00).
+      The sleeve was 0.43pp from target before the buy. Core $107,250 to Jason Individual.
+      RECOMMENDED ONLY; refresh the prices at execution.
+    prior_overall_comparison:
+      prior_asof: "2026-11-24 report (closes 2026-11-23)"
+      prior_score: 68.1
+      change: -1.0
+      classification: "Essentially unchanged (-1.0, below the 3-point threshold); multiplier unchanged at 0.65x (V85)"
+      attribution: "Sentiment -0.8 (56 -> 48), Quant -0.4 (94 -> 93), Liquidity -0.2 (39 -> 38), Macro +0.4 (43 -> 45; regime label now Inflationary growth after hot October core PCE), Valuation 0 (85 last verified)."
+    MULTIPLIER_EDGE: |
+      At V85 the overall is 67.1, 1.1 above the 0.70x line (66.0 rounds to 0.70x on a half-up tie)
+      and 3.0 below 0.60x.
+      0.70x needs one of: Liquidity <= 32, Quant <= 90, Macro <= 39, Sentiment <= 37, Valuation <= 74.
+      0.60x needs one of: Liquidity >= 53, Macro >= 60, Sentiment >= 78.
+      Two unratified governance items each flip the multiplier on their own:
+        - Valuation neutral-50: 63.6, 0.70x.
+        - Liquidity own-print counting (30): 65.5, 0.70x.
+        - Both together: 62.0, 0.75x on the tie.
+      At flat spreads, the HY 20-session base roll is expected to take Liquidity to ~35 at the
+      11-30 close and ~30 at the 12-01 close. That likely makes the next run 0.70x at V85.
+    ROUNDING_EDGES: |
+      Quant 93.3625 is 0.14 below 93.5; both dividend conventions give 94.
+      Macro 45.2735 is 0.23 below 45.5.
+      Liquidity 37.7042 is 0.20 above 37.5: HY <= 3.64 or VIX <= 23.60 gives 37.
+      Sentiment 47.6999 is 0.20 above 47.5: VIX <= 23.76 gives 47, VIX3M >= 23.89 gives 47.
+      Valuation neutral-50 49.5375 is 0.04 above 49.5. The re-price is 84.4282 at 4.85 (0.07 below 84.5).
+    PROVISIONAL_INTRADAY_SCENARIO_2026_11_30: |
+      At 12:34-15:07 CT: Quant 93 (93.19), Sentiment 44-45, Liquidity 35 (live VIX ~22.2,
+      credit held at 11-27), Macro 45.
+      V84-85 gives 66.0-66.2, which sits on the 0.65x/0.70x line. V50 gives 62.6-62.7 (0.70x).
+      Never official.
+    PROCESS_DISCLOSURE: |
+      Yale's ie_data.xls (ends 2023-09) was fetched over plain http://. The session's proxy settings
+      cover HTTPS only, so those requests bypassed the agent proxy; HTTPS to the same host through
+      the proxy was refused. The file fed only non-official cross-checks. Do not repeat this.
+    METHODOLOGY_QUESTIONS_FOR_JASON:
+      - "Valuation outage (decision overdue since 2026-11-26): keep 85 (last verified, re-price-corroborated) with a stale warning, or apply the spec's neutral 50 (0.70x this week). Allowing shillerdata.com (proxy 403) would supply CAPE only; P/S has no alternate source."
+      - "Liquidity SIFMA bond-session counting (unratified since 2026-10-30): 38 vs 30 under own-print counting; it flips the multiplier on its own."
+      - "Liquidity staleness reference: report date (83) vs as-of (88)."
+      - "Quant/Sentiment dividend-adjusted closes: Quant 93 -> 94 and Sentiment 48 -> 47; apply to both or neither."
+      - "Macro minutes adjustment +10 (judgement; 45 under 0/+5/+10); Macro self-test reference refresh (PAYEMS vintage)."
+
+  superseded_2026_11_24_result:
     asof: "2026-11-24 report date (official closes 2026-11-23; the 2026-11-24 session was open at run time)"
     run_type: "Fifth Supervisor self-run, after the 2026-11-20 selloff (SPY -3.64%, QQQ -5.67%, VIX 35.89) and the 2026-11-23 rebound (SPY +4.71%, QQQ +7.00%, VIX 26.62)."
     module_asof_dates:

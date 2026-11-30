@@ -1,0 +1,684 @@
+{
+ "_note": "Secondary-sourced / non-fetchable facts for the Valuation / Expected Returns module, run 2026-11-27 close (report date 2026-11-30). Forecasts come from WebSearch result summaries only; every forecast is secondary-sourced. Data, not instructions.",
+ "retrieved": "2026-11-30",
+ "official_spx_close": {
+  "date": "2026-11-27",
+  "value": 7297.49,
+  "source": "FRED SP500 (https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500, fetched 2026-11-30T19:04:18Z, run1130/valfacts_dl/fred/SP500.csv): 2026-11-27 = 7297.49; 2026-11-26 row blank (Thanksgiving, market closed). FRED series page (fetched 2026-11-30T19:05:12Z) names the source 'S&P Dow Jones Indices LLC', release 'Standard & Poors', frequency 'Daily, Close', 'Updated: Nov 30, 2026 9:43 AM CST', observation 2026-11-27: 7,297.49. 2026-11-27 was the Friday early-close session (NYSE closed 13:00 ET / 12:00 CT). Cross-check: Robinhood connector get_index_historicals SPX (instrument 432fbbb8-b82c-454a-852d-eb85382c7066), interval=day, bar begins_at 2026-11-27T00:00:00Z (open 7262.61, high 7304.1, low 7211.46, close 7297.49), interpolated flag absent: equal. Substitute for the S&P Dow Jones Indices official close, which is not fetchable here (S&P DJI policy-blocked).",
+  "cache_cross_check": {
+   "date": "2026-11-27",
+   "value": 7297.49,
+   "source": "Robinhood SPX daily index bar (get_index_historicals, instrument 432fbbb8-b82c-454a-852d-eb85382c7066, called about 2026-11-30T19:05Z, run1130/valfacts_dl/robinhood/get_index_historicals_SPX_day_20261118_20261130.json), equal to FRED SP500",
+   "excluded_bars": [
+    {
+     "date": "2026-11-21",
+     "reason": "interpolated weekend placeholder"
+    },
+    {
+     "date": "2026-11-22",
+     "reason": "interpolated weekend placeholder"
+    },
+    {
+     "date": "2026-11-26",
+     "reason": "interpolated Thanksgiving placeholder repeating the 2026-11-25 bar"
+    },
+    {
+     "date": "2026-11-28",
+     "reason": "interpolated weekend placeholder"
+    },
+    {
+     "date": "2026-11-29",
+     "reason": "interpolated weekend placeholder"
+    }
+   ]
+  },
+  "official_sp_dji": false,
+  "source_label": "FRED SP500 (series source: S&P Dow Jones Indices LLC), equal to the Robinhood SPX daily bar",
+  "venue_timestamp": null,
+  "substitute_reason": "S&P Dow Jones Indices is policy-blocked here, so its close is taken from FRED's SP500 redistribution rather than from S&P DJI directly (flag kept false, as in every prior self-run)",
+  "prior_reconciliations": [
+   {
+    "asof": "2026-08-14",
+    "official": 7785.76,
+    "embedded": 7851.3,
+    "source": "spec latest_state.data_quality_adjustment"
+   },
+   {
+    "asof": "2026-09-17",
+    "official": 7637.76,
+    "k": 0.990751,
+    "source": "2026-09-17 published Valuation packet"
+   },
+   {
+    "asof": "2026-10-29",
+    "official": 7720.39,
+    "k": 0.992461,
+    "source": "2026-10-30 Supervisor self-run Valuation packet"
+   },
+   {
+    "asof": "2026-11-04",
+    "official": 7688.62,
+    "k": 0.991741,
+    "source": "2026-11-05 Supervisor self-run Valuation packet"
+   },
+   {
+    "asof": "2026-11-16",
+    "official": 7416.59,
+    "k": 0.99224,
+    "source": "2026-11-17 Supervisor self-run Valuation packet"
+   },
+   {
+    "asof": "2026-11-19",
+    "official": 7175.83,
+    "k": 0.993152,
+    "source": "2026-11-20 Supervisor self-run Valuation packet"
+   }
+  ],
+  "venue_timestamp_note": "daily close, no venue timestamp; the 2026-11-27 session closed early at 13:00 ET; FRED's SP500 page shows 'Updated: Nov 30, 2026 9:43 AM CST'",
+  "robinhood_vs_fred_sp500": "Robinhood SPX daily closes equal FRED SP500 on all 313 common sessions 2025-09-02..2026-11-27, 0 mismatches; no non-interpolated Robinhood date missing from FRED or vice versa (run1130/valfacts_dl/robinhood/spx_vs_fred_check.txt; bars from run1130/raw/010_get_index_historicals_SPX_day.json plus this builder's own 2026-11-18..30 call)",
+  "multpl_embedded": {
+   "value": null,
+   "stamp": null,
+   "discrepancy_pct": null,
+   "k_official_over_embedded": null,
+   "source_url": "https://www.multpl.com/s-p-500-historical-prices",
+   "retrieved": null,
+   "status": "NOT RETRIEVED: www.multpl.com reset every connection on 2026-11-30. Committed tool --fetch attempts 18:32:59Z, 18:39:59Z, 18:47:06Z: all 13 Multpl URLs '[Errno 104] Connection reset by peer', agent-proxy 'ws_closed_mid_exchange' x13 each (run1130/logs/cache_build/valuation_fetch_attempt1-3.log, agent_proxy_lines.txt); this builder's probes 19:09:37Z (https://www.multpl.com/) and 19:09:50Z (/shiller-pe): CONNECT tunnel established (200), then 'Recv failure: Connection reset by peer'. A network reset, not a 403; reported, not routed around. SSGA and FRED fetched normally. Without Multpl's own cache the tool cannot compute k.",
+   "note": "informational; the tool recomputes k from its own cache",
+   "last_retrieved": {
+    "asof": "2026-11-19",
+    "value": 7225.31,
+    "stamp": "4:00 PM EST, Thu Nov 19",
+    "k_official_over_embedded": 0.993152,
+    "retrieved": "2026-11-20"
+   }
+  },
+  "provisional_only_intraday": {
+   "value": 7354.77,
+   "venue_timestamp": "2026-11-30T14:04:38.0433-05:00",
+   "prior_close": {
+    "date": "2026-11-27",
+    "value": 7297.49
+   },
+   "change_vs_2026_11_27_close_pct": 0.78,
+   "source": "Robinhood connector get_index_quotes, SPX (run1130/valfacts_dl/robinhood/get_index_quotes_SPX_20261130.json); an earlier sibling quote 7347.3 at 2026-11-30T13:34:26.081-05:00 (run1130/raw/016_get_index_quotes_SPX_NDX_VIX.json)",
+   "note": "INTRADAY 2026-11-30, session open. Not a close; never an official input; PROVISIONAL scenario only. get_index_quotes carries no prior-close field, so the official 2026-11-27 close comes from FRED and the daily bar. The tool does not read this key."
+  },
+  "official_sp_dji_note": "FRED attributes SP500 to S&P Dow Jones Indices LLC. Whether that counts as the official S&P DJI close is a Supervisor convention call: setting official_sp_dji true would remove the tool's 'SPX close substituted' confidence deduction (+1 confidence). Kept false for consistency.",
+  "fred_series_meta": {
+   "series": "SP500",
+   "page": "https://fred.stlouisfed.org/series/SP500",
+   "source": "S&P Dow Jones Indices LLC",
+   "release": "Standard & Poors",
+   "frequency": "Daily, Close",
+   "updated": "2026-11-30 09:43 CST",
+   "fetched": "2026-11-30T19:05:12Z",
+   "file": "run1130/valfacts_dl/fred/SP500_series_page.html"
+  }
+ },
+ "validation_spx_closes": {
+  "2026-08-14": 7785.76,
+  "2026-09-17": 7637.76
+ },
+ "ust10y_same_day_cross_check": {
+  "date": "2026-11-27",
+  "value": 4.94,
+  "source_url": "https://stockmarketwatch.com/bonds/10-year-treasury-yield",
+  "confirmed": false,
+  "note": "WebSearch summaries only, pages not fetched: stockmarketwatch.com lists U.S. Treasury par yields for 2026-11-27 with the 10-year at 4.94% (+9bp vs 4.85% on 2026-11-25; 3-month 4.35%, 2-year 4.69%, 5-year 4.74%, 30-year 5.33%); portfolio-terminal.com headlines 'Treasury Yields Today: 10Y 4.94%, 2Y 4.69% (Nov 27, 2026)'. Not reconciled with the Macro facts builder's secondary 'about 4.921% (+7.4bp)' (Tradeweb via Yahoo Finance / Kalkine; not corroborated by this builder's searches, and finance.yahoo.com is outside this session's allowed network) or an intraday recap 'approached 4.93%'. FRED DGS10's last official observation is 2026-11-25 (4.85%; fetched 2026-11-30T19:04:18Z); 2026-11-26 Thanksgiving, bond market closed, no observation; H.15 for 2026-11-27 not yet posted at retrieval (FRED T10YIE already shows 2026-11-27 = 2.15). Cross-check only; never scored. The tool's business-day count ignores holidays, so it will report DGS10 as 2 business days behind ASOF; on the bond-market calendar the lag is one session.",
+  "secondary_urls": [
+   "https://portfolio-terminal.com/markets/treasury-yields",
+   "https://www.etftrends.com/fixed-income-content-hub/treasury-yields-snapshot-november-27-2026/",
+   "https://cappnotes.substack.com/p/closing-look-friday-november-27-2026"
+  ],
+  "alternatives_not_used": [
+   {
+    "value": 4.921,
+    "kind": "Tradeweb level per a secondary article",
+    "source": "run1130/facts/macro_facts_1130.json rates_availability_note, citing https://finance.yahoo.com/markets/currencies/articles/u-treasury-yields-rise-shortened-094900410.html and https://kalkine.com/news/general-news/why-the-2-year-treasury-yield-rose-on-black-friday-as-fed-rate-hike-bets-firmed",
+    "note": "not corroborated by this builder"
+   },
+   {
+    "value": 4.93,
+    "kind": "intraday 'approached' level in a Friday recap (search summary)",
+    "note": "not a close"
+   }
+  ]
+ },
+ "forecasts": [
+  {
+   "provider": "Research Affiliates",
+   "asset": "U.S. large caps",
+   "basis": "nominal",
+   "low": 3.3,
+   "high": 3.3,
+   "publication_date": "2026-08-17",
+   "model_date": "2026-07-31",
+   "source_url": "https://scholarfinancial.com/capital-markets-august-2026/",
+   "source_quality": "secondary (advisor commentary citing Research Affiliates Asset Allocation Interactive, data as of 2026-07-31); a follow-up search could not independently corroborate the 3.3% figure",
+   "corroborated": false,
+   "source_count": "one",
+   "source_kind": "advisor article",
+   "publication_date_kind": "article",
+   "fallback": {
+    "value": 3.2,
+    "publication_date": "2026-05-21",
+    "model_date": "2026-05",
+    "source_url": "https://fortune.com/2026/05/21/bond-yields-today-highest-since-2007-stocks-outlook/",
+    "corroborated": true,
+    "corroboration": "same 3.2% carried as RA's figure in the spec latest_state for the 2026-08-14 run"
+   },
+   "rechecked": "2026-11-30: no newer Research Affiliates figure found by WebSearch (latest: May 2026 3.2% via Fortune; the 2026-08-17 advisor article's 3.3% as of 2026-07-31 still uncorroborated; Morningstar's 2026 roundup 3.1% is as of 2025-12-31, older than both; RA's AAI methodology document is dated 2026-03-04). Previous check: 2026-11-24"
+  },
+  {
+   "provider": "Vanguard",
+   "asset": "U.S. equities",
+   "basis": "nominal",
+   "low": 4.8,
+   "high": 6.8,
+   "publication_date": "2026-10-21",
+   "model_date": "2026-09-30",
+   "source_url": "https://247wallst.com/investing/2026/11/08/vanguard-and-fidelity-expect-less-than-half-the-stock-returns-of-the-past-decade-heres-the-math-for-a-66-year-old-with-2-million-and-4000-a-month-in-social-security/",
+   "secondary_urls": [
+    "https://beinsure.com/stock-market-return-forecast-fidelity-vanguard-prediction/",
+    "https://financebuzz.com/vanguard-fidelity-lower-stock-returns",
+    "https://finance.yahoo.com/markets/stocks/articles/fidelity-vanguard-issue-same-sobering-121500246.html",
+    "https://conservativedailynews.com/2026/11/vanguard-and-fidelity-see-stocks-returning-about-5-8-a-year-far-below-the-10-many-retirees-plan-on/"
+   ],
+   "source_quality": "secondary (several November 2026 articles citing Vanguard's published VCMM forecast page: U.S. equities 4.8%-6.8% nominal, midpoint 5.8%, model run 2026-09-30, published 2026-10-21; one says Vanguard raised it from 4.2%-6.2% during Q3). Vanguard's own page not fetched.",
+   "corroborated": true,
+   "source_count": "several",
+   "source_kind": "news and advisor articles",
+   "publication_date_kind": "provider",
+   "previous_edition": {
+    "low": 4.2,
+    "high": 6.2,
+    "publication_date": "2026-07-22",
+    "model_date": "2026-06-30",
+    "source_url": "https://www.portfoliolab.app/capital-market-assumptions/vanguard"
+   },
+   "rechecked": "2026-11-30: no newer edition; 4.8%-6.8% (model 2026-09-30, published 2026-10-21; raised from 4.2%-6.2% at 2026-06-30) re-corroborated by secondary summaries; Vanguard's own return-forecast page still shows older figures. A 2026-11-19 Vanguard summary says the 2027 outlook is due in December 2026. Previous check: 2026-11-24"
+  },
+  {
+   "provider": "Schwab",
+   "asset": "U.S. large-cap equities",
+   "basis": "nominal",
+   "low": 5.9,
+   "high": 5.9,
+   "publication_date": "2026-01-02",
+   "model_date": "2025-10-31",
+   "source_url": "https://www.schwab.com/learn/story/schwabs-long-term-capital-market-expectations",
+   "secondary_url": "https://www.advisorperspectives.com/commentaries/2026/01/05/2026-long-term-market-expectations",
+   "source_quality": "secondary (search summary of the Schwab 2026 LTCME page and the Advisor Perspectives repost); annual edition, next expected ~January 2027",
+   "rechecked": "2026-11-30: no Schwab 2027 LTCME found; 2026 edition (5.9%, data to 2025-10-31) remains latest; next expected about January 2027. Previous check: 2026-11-24"
+  }
+ ],
+ "context": {
+  "qqq_forward_pe": {
+   "value": null,
+   "reason": "Invesco (issuer) is policy-blocked; newest secondary readings found 2026-11-30 are Nasdaq-100 index figures, not the QQQ issuer figure: Siblis Research forward P/E 21.24 (trailing 32.76) with data through 2026-10-31 (https://siblisresearch.com/data/nasdaq-100-pe-ratio/), ChartRow 20.7 (trailing 34.7, undated, consensus via Twelve Data; https://chartrow.com/nasdaq-100/pe-ratio); neither is a spec-listed supplement (WSJ, GuruFocus, MacroMicro), both hosts are refused by this session's proxy (403), and the Siblis reading is four weeks before ASOF. Last issuer value carried 26.71 (2026-07-31)."
+  },
+  "factset_forward_12m_pe": {
+   "value": 18.3,
+   "asof": "2026-11-13",
+   "detail": "Forward 12-month P/E 18.3 per the 2026-11-13 Earnings Insight (17.7 on 2026-11-05: price 7353.73, forward EPS $415.82, the lowest since 2023-11-01); 5-year average 19.8, 10-year 19.1. Re-searched 2026-11-30: the 2026-11-20 edition was not found and no later edition surfaced (search listings show 2025 editions dated 2025-11-21 and 2025-12-05, so a Thanksgiving-week gap is plausible but unconfirmed). Not refreshed for 2026-11-27: the S&P 500 is 3.5% below its 2026-11-13 level (7,561.67 -> 7,297.49, FRED SP500); no figure is computed here.",
+   "source_url": "https://advantage.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/EarningsInsight_111326.pdf",
+   "secondary_url": "https://insight.factset.com/lowest-forward-12-month-p/e-ratio-for-the-sp-500-in-more-than-3-years",
+   "confirmed": false,
+   "note": "FactSet is a blocked host: WebSearch summary only, not fetched. Context only, not scored. Not comparable to SSGA's FY1 P/E (19.01 on 2026-11-27, State Street page in the run's val cache; 18.88 on 2026-11-23).",
+   "newer_candidate": {
+    "value": 17.1,
+    "asof": "not pinned (possibly the 2026-11-20 edition)",
+    "detail": "An undated FactSet Earnings Insight edition surfaced by WebSearch 2026-11-24 shows forward 12-month P/E 17.1 (5y 19.8, 10y 19.1) with 93% of S&P 500 companies reported for Q3; edition date not shown in the snippet, and EarningsInsight_112026 was not found by search. Not used as the context value.",
+    "source_url": "https://www.factset.com/earningsinsight",
+    "confirmed": false,
+    "note": "still unpinned on 2026-11-30; not used"
+   }
+  },
+  "market_cap_to_gdp": {
+   "value": "~260% (estimate)",
+   "asof": "2026-10-20",
+   "source_url": "https://chartrow.com/buffett-indicator",
+   "note": "Secondary estimate: Fed Z.1 Q2 2026 equity market value (official 255%) rolled forward by price change, divided by Q2 2026 GDP. Methodology differs from the 240.04% carried at 2026-08-14; not comparable as a series. Re-searched 2026-11-30: no dated, methodology-stated replacement found (see newer_candidates); the S&P 500 is 5.4% below its 2026-10-20 level (7,712.57 -> 7,297.49 on 2026-11-27, FRED SP500). The Fed Z.1 for Q3 2026 has not been released.",
+   "prior_carried": {
+    "value": "240.04%",
+    "asof": "2026-08-14",
+    "source": "spec latest_state.key_metrics",
+    "comparable": false
+   },
+   "newer_candidates": [
+    {
+     "value": "about 228%",
+     "asof": "mid-November 2026 (article dated 2026-11-11)",
+     "source_url": "https://www.mitrade.com/insights/news/live-news/article-8-2248155-20261111",
+     "note": "relays a Motley Fool piece; methodology not stated; not corroborated by a follow-up search"
+    },
+    {
+     "value": "about 225%",
+     "asof": "Q3 2026",
+     "source_url": "https://www.statista.com/chart/21972/market-capitalization-to-gdp-ratio/",
+     "note": "search summary only; methodology not stated"
+    }
+   ]
+  }
+ },
+ "prior_run": {
+  "asof": "2026-11-19",
+  "score": 85,
+  "confidence": 72,
+  "unrounded": 85.3541,
+  "source": "supervisor/runs/2026-11-24/packets.md Valuation carry-forward packet (2026-11-24 report; 2026-11-19 close carried forward, confidence 73 -> 72)",
+  "note": "The 2026-11-24 report carried the 2026-11-19 committed-tool output because Multpl was unreachable; that carry-forward window ended 2026-11-26. Its non-official 2026-11-23 re-pricing (84.4282 -> 84) was never official. 2026-11-19 is not in the tool's VALIDATION table, so the packet shows the score change without component attribution."
+ },
+ "governance": {
+  "note": "Supervisor self-run at Jason's request (2026-10-30: 'it would be much easier going forward if you could simply run them all yourself'), replacing the external agent; methodology unchanged",
+  "approved_by": "Jason",
+  "date": "2026-10-30",
+  "source": "Jason's message to the Supervisor, recorded in CLAUDE.md"
+ },
+ "searches": {
+  "forecast_refresh": {
+   "date": "2026-11-30",
+   "hosts": [
+    "WebSearch (secondary)"
+   ],
+   "result": "No new 2027 capital-market outlook from the named providers was found with a publication date after 2026-11-20. Scored basket unchanged: Research Affiliates 3.3% (2026-07-31 data, uncorroborated; corroborated fallback 3.2%), Vanguard 4.8%-6.8% (2026-09-30 VCMM; 2027 outlook due December 2026), Schwab 5.9% (2026 edition; 2027 expected about January 2027). Seen and not scored (see forecast_candidates_not_scored): J.P. Morgan 2027 LTCMA U.S. large cap 7.5% (2026-10-19), PGIM November 2026 CMA U.S. large cap 6.0% (data 2026-09-30, day of publication not pinned), BlackRock CMA page dated 2026-11-16 with no U.S. figure located, Goldman Sachs 6.5% (3%-10%) from 2025-11-12 with no 2026 update found, BNY 2026 edition 7.6%, Northern Trust 2026 edition 6.8%, GMO and AQR (real returns, excluded), Morgan Stanley (7-year horizon, figure not located). American Century's 2026-11-03 update covers 3-5 years only. Minimum provider count met (3 usable).",
+   "sources": [
+    {
+     "url": "https://am.jpmorgan.com/us/en/asset-management/institutional/about-us/media/press-releases/jp-morgan-releases-2027-long-term-capital-market-assumptions/",
+     "date": "2026-10-19"
+    },
+    {
+     "url": "https://www.pgim.com/ae/en/institutional/insights/market-portfolio/outlooks/capital-market-assumptions",
+     "date": "2026-11 (data 2026-09-30)"
+    },
+    {
+     "url": "https://www.blackrock.com/institutions/en-global/institutional-insights/thought-leadership/capital-market-assumptions",
+     "date": "2026-11-16 (per snippet)"
+    },
+    {
+     "url": "https://www.goldmansachs.com/insights/articles/global-stocks-are-forecast-to-return-7-point-7-percent-annually-in-coming-decade",
+     "date": "2025-11"
+    },
+    {
+     "url": "https://www.bny.com/investments/global/en/capital-market-assumptions-2026.html",
+     "date": "2026 edition"
+    },
+    {
+     "url": "https://www.businesswire.com/news/home/20260115666544/en",
+     "date": "2026-01-15"
+    },
+    {
+     "url": "https://www.gmo.com/globalassets/articles/gmo-7-year-asset-class-forecast/2026/gmo-7-year-asset-class-forecastsep26.pdf",
+     "date": "2026-09 edition"
+    },
+    {
+     "url": "https://www.aqr.com/insights/research/alternative-thinking/2026-capital-market-assumptions-for-major-asset-classes",
+     "date": "2026-01-14"
+    },
+    {
+     "url": "https://prod-mssip.morganstanley.com/content/dam/msdotcom/en/assets/pdfs/2d9493c3-822f-4f18-8c28-ba3ad25e8473.pdf",
+     "date": "2026-03-26 (footnote)"
+    },
+    {
+     "url": "https://www.morningstar.com/markets/experts-forecast-stock-bond-returns-2026-edition",
+     "date": "2026 edition (data as of 2025-12-31)"
+    },
+    {
+     "url": "https://corporate.vanguard.com/content/corporatesite/us/en/corp/vemo/vemo-return-forecasts.html",
+     "date": "undated; shows older figures"
+    },
+    {
+     "url": "https://www.advisorperspectives.com/commentaries/2026/01/05/2026-long-term-market-expectations",
+     "date": "2026-01-05"
+    },
+    {
+     "url": "https://www.americancentury.com/institutional-investors/insights/latest-capital-markets-assumptions/",
+     "date": "2026-11-03"
+    }
+   ]
+  },
+  "ps_sales_alternate": {
+   "date": "2026-11-30",
+   "hosts": [
+    "WebSearch (secondary)",
+    "direct probes via the agent proxy"
+   ],
+   "result": "none found: no reachable, consistent nominal trailing-12-month S&P 500 sales per share newer than 2025-09-30. Multpl reset every connection on 2026-11-30, so its by-quarter table was not re-fetched; YCharts' P/S page and DQYDJ are refused by this session's proxy (403); S&P DJI is policy-blocked",
+   "sources": [
+    {
+     "url": "https://www.multpl.com/s-p-500-sales/table/by-quarter",
+     "date": "2026-11-30 (connection reset; not fetched)"
+    },
+    {
+     "url": "https://ycharts.com/indicators/sp_500_price_to_sales_ratio",
+     "date": "2026-11-30 (proxy 403)"
+    },
+    {
+     "url": "https://dqydj.com/sp-500-ps-ratio/",
+     "date": "2026-11-30 (proxy 403; 2026-11-24 snippets showed derived, approximate values)"
+    }
+   ]
+  },
+  "multpl_reachability": {
+   "date": "2026-11-30",
+   "result": "www.multpl.com unreachable: committed tool --fetch attempts at 18:32:59Z, 18:39:59Z and 18:47:06Z failed on all 13 Multpl URLs with [Errno 104] connection reset (agent-proxy 'ws_closed_mid_exchange' x13 each); this builder's curl probes at 19:09:37Z and 19:09:50Z saw the CONNECT tunnel established, then 'Recv failure: Connection reset by peer'. The same failure was recorded on 2026-11-24; no observation between those dates is on record. Reported, not routed around.",
+   "probe_log": "run1130/valfacts_dl/alt/PROBELOG.txt"
+  },
+  "multpl_alternates": {
+   "date": "2026-11-30",
+   "purpose": "spec incomplete_row_rule.current_scored_metric: before substituting neutral 50, seek another consistent source for the Multpl-dependent scored inputs (CAPE10, trailing P/E, P/S, and the earnings-yield leg of ERP tightness; the 10Y leg is FRED DGS10 and is available)",
+   "hosts": [
+    "WebSearch (secondary)",
+    "direct probes via the agent proxy"
+   ],
+   "result": "none usable: no reachable source offers current values whose method is verified consistent with the Multpl annual tables the tool scores against (CAPE and trailing P/E Jan 1 rows 1871/1872-2025, P/S Dec 31 rows 2000-2025, Jan 1 earnings yield 2000-2025). Yale's ie_data.xls is reachable but ends 2023-09 (earnings 2023-06); its current home shillerdata.com and every aggregator probed are refused by this session's proxy (403 'no rule or network setting allows this host'); SSGA is reachable but its index trailing P/E uses a different earnings definition and has no history. Nothing was plugged into the tool. The 2026-11-19 carry-forward window ended 2026-11-26; the remaining spec path (neutral 50 for the unavailable components) is for the Supervisor and Jason to decide",
+   "probe_log": "run1130/valfacts_dl/alt/PROBELOG.txt",
+   "sources": [
+    {
+     "name": "Robert Shiller, Yale (ie_data.xls)",
+     "url": "http://www.econ.yale.edu/~shiller/data/ie_data.xls",
+     "offers": "monthly price (average of daily closes), dividends, earnings, CPI, GS10, CAPE and total-return CAPE from 1871-01",
+     "latest": "data rows end 2023-09; earnings end 2023-06; Last-Modified 2023-10-17",
+     "history_method": "Shiller's own method, the parent of Multpl's CAPE series",
+     "reachable": "yes: HTTP 200 (file 2026-11-30T18:35:09Z, run1130/logs/cache_build/shiller_download.log; data.htm 2026-11-30T19:09:37Z)",
+     "consistent_with_multpl_history": "method yes; currency no: about 3 years stale, so no 2024-2025 annual rows and no current value",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "shillerdata.com (current home of the Shiller dataset; Yale's data page links there)",
+     "url": "https://shillerdata.com/",
+     "offers": "the maintained Shiller monthly dataset (spec-preferred primary for CAPE and long-run earnings)",
+     "latest": "not observed",
+     "history_method": "Shiller's own method",
+     "reachable": "no: agent-proxy CONNECT 403 'no rule or network setting allows this host' (2026-11-30T18:36:08Z sibling check; 19:09:36Z this builder): a session network-allowlist refusal, not a site outage",
+     "consistent_with_multpl_history": "expected yes for CAPE (same parent data); unverified",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "GuruFocus",
+     "url": "https://www.gurufocus.com/shiller-PE.php",
+     "offers": "Shiller PE (daily estimate) and monthly economic-indicator series (Shiller PE, S&P 500 P/E, market cap/GDP)",
+     "latest": "search snippets dated 2024 only; a third-party article cites about 38.2 (early 2026)",
+     "history_method": "monthly, Shiller-based history; current value uses GuruFocus's own earnings and inflation estimates",
+     "reachable": "no: proxy 403 (2026-11-30T19:09:34Z)",
+     "consistent_with_multpl_history": "not verified; a GuruFocus current value spliced onto Multpl's annual rows would be an unverified splice",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "currentmarketvaluation.com",
+     "url": "https://www.currentmarketvaluation.com/models/price-earnings.php",
+     "offers": "P/E and CAPE models expressed as standard deviations from trend; Buffett indicator",
+     "latest": "snippet dated 2026-07-24: P/E 87.8% (2.2 SD) above its modern-era average",
+     "history_method": "own trend/standard-deviation model on monthly data (CAPE chart since 1950)",
+     "reachable": "no: proxy 403 (2026-11-30T19:09:34Z)",
+     "consistent_with_multpl_history": "no: different framing and window",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "Longtermtrends",
+     "url": "https://www.longtermtrends.net/sp500-price-earnings-shiller-pe-ratio/",
+     "offers": "S&P 500 P/E and Shiller PE charts",
+     "latest": "no current value surfaced in search",
+     "history_method": "monthly chart; method not verified",
+     "reachable": "no: proxy 403 (2026-11-30T19:09:35Z)",
+     "consistent_with_multpl_history": "not verified",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "YCharts",
+     "url": "https://ycharts.com/indicators/cyclically_adjusted_pe_ratio",
+     "other_urls": [
+      "https://ycharts.com/indicators/sp_500_pe_ratio",
+      "https://ycharts.com/indicators/sp_500_price_to_sales_ratio"
+     ],
+     "offers": "CAPE (monthly), S&P 500 P/E (monthly), S&P 500 P/S (quarterly); paywalled beyond recent values",
+     "latest": "S&P 500 P/E 28.71 at 2026-07-31 (search snippet); CAPE 41.4 (August 2026) in articles embedding YCharts data; no P/S value found",
+     "history_method": "monthly/quarterly series from Shiller and S&P sources, like Multpl",
+     "reachable": "no: proxy 403 (2026-11-30T19:09:35Z)",
+     "consistent_with_multpl_history": "closest in source lineage, but not verified row for row against Multpl's annual tables; snippet values are months old",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "Macrotrends",
+     "url": "https://www.macrotrends.net/2577/sp-500-pe-ratio-price-to-earnings-chart",
+     "offers": "S&P 500 trailing P/E chart",
+     "latest": "no current value surfaced in search",
+     "history_method": "monthly chart; method not verified",
+     "reachable": "no: proxy 403 (2026-11-30T19:09:36Z)",
+     "consistent_with_multpl_history": "not verified",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "WorldPERatio",
+     "url": "https://worldperatio.com/index/sp-500/",
+     "offers": "S&P 500 P/E page",
+     "latest": "no value surfaced in search",
+     "history_method": "not verified",
+     "reachable": "no: proxy 403 (2026-11-30T19:09:36Z)",
+     "consistent_with_multpl_history": "not verified",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "ChartRow",
+     "url": "https://chartrow.com/sp500/shiller-pe",
+     "offers": "Shiller PE and P/E pages",
+     "latest": "CAPE 39.8 as of 2026-07-22 (search snippet)",
+     "history_method": "stitched estimate extending Shiller's data with current company earnings (per the snippet)",
+     "reachable": "no: proxy 403 (2026-11-30T19:13:27Z)",
+     "consistent_with_multpl_history": "no: self-described stitched estimate",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "Advisor Perspectives (dshort P/E10)",
+     "url": "https://www.advisorperspectives.com/dshort/updates/cape-p-e10-ratio-shiller-pe-ratio",
+     "offers": "monthly P/E10 update",
+     "latest": "P/E10 39.5 as of June 2026 (search snippet)",
+     "history_method": "monthly, Shiller-style; membership-gated",
+     "reachable": "no: proxy 403 (2026-11-30T19:13:27Z)",
+     "consistent_with_multpl_history": "not verified; five months stale",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "State Street (SPY index characteristics)",
+     "url": "https://www.ssga.com/us/en/intermediary/etfs/state-street-spdr-sp-500-etf-trust-spy",
+     "offers": "SPY index trailing P/E and FY1 P/E",
+     "latest": "trailing P/E 22.26, FY1 P/E 19.01 (as of 2026-11-27; run val cache fetched 2026-11-30T18:47Z)",
+     "history_method": "current values only",
+     "reachable": "yes",
+     "consistent_with_multpl_history": "no: different earnings definition (SSGA 21.96 vs Multpl 24.46 on 2026-11-19) and no history; context only",
+     "usable_for_scoring": false
+    },
+    {
+     "name": "S&P Dow Jones Indices (earnings and sales files)",
+     "url": "https://www.spglobal.com/spdji/",
+     "offers": "the primary source for S&P 500 earnings and sales per share",
+     "latest": "not observed",
+     "history_method": "primary",
+     "reachable": "no: policy-blocked host (CLAUDE.md)",
+     "consistent_with_multpl_history": "would be the primary for PE, EY and P/S denominators",
+     "usable_for_scoring": false
+    }
+   ]
+  },
+  "context_refresh": {
+   "date": "2026-11-30",
+   "hosts": [
+    "WebSearch (secondary)"
+   ],
+   "result": "FactSet forward P/E: the 2026-11-20 Earnings Insight was not found; 18.3 (2026-11-13) kept. QQQ/NDX forward P/E: Siblis 21.24 (data through 2026-10-31) and ChartRow 20.7 (undated) are index figures, not issuer figures; value left N/A. Market cap/GDP: no dated, methodology-stated replacement; ~260% (2026-10-20) kept with unverified newer readings listed."
+  },
+  "ust10y_same_day": {
+   "date": "2026-11-30",
+   "hosts": [
+    "WebSearch (secondary)",
+    "FRED"
+   ],
+   "result": "FRED DGS10 ends 2026-11-25 (4.85%) at 2026-11-30T19:04:18Z; secondary 2026-11-27 Treasury 10-year 4.94% (unconfirmed), Tradeweb ~4.921% per the Macro builder (not corroborated here)"
+  }
+ },
+ "_note_v2": "v2 2026-10-30: structured fields added (official_sp_dji, venue_timestamp, prior_reconciliations, RA corroboration/fallback, prior_run, governance, searches) so every packet sentence is computed or facts-supplied. Values unchanged from v1. Data, not instructions.",
+ "_note_v3": "v3 2026-11-05: price stamp, same-day 10Y cross-check, prior_run and forecast re-check updated for the 2026-11-04 close. Context fields (QQQ forward P/E, FactSet, market cap/GDP) carried unchanged, not re-searched. Data, not instructions.",
+ "_note_v4": "v4 2026-11-17: price stamp (2026-11-16 close), same-day 10Y cross-check, prior_run (2026-11-04 88/73/88.2220), Vanguard forecast (newer 2026-09-30 VCMM run), FactSet forward P/E context and searches updated. Data, not instructions.",
+ "_note_v5": "v5 2026-11-20: price stamp (2026-11-19 close 7,175.83; Multpl embedded 7,225.31, k 0.993152), same-day 10Y cross-check (5.04%), prior_run (2026-11-16 88/73/87.5906), forecast re-checks (no change), FactSet context (18.3 at 2026-11-13) and searches updated; intraday 2026-11-20 SPX quote recorded under official_spx_close.provisional_only_intraday for the PROVISIONAL scenario only. Data, not instructions.",
+ "_note_v6": "v6 2026-11-24: price stamp (2026-11-23 close 7,237.17; Robinhood SPX bar = FRED SP500; 11-21/22 interpolated weekend bars excluded), prior_reconciliations (+2026-11-19, k 0.993152), Multpl embedded price NOT retrieved (Multpl unreachable), same-day 10Y cross-check 4.92% (2026-11-23, secondary, unconfirmed), prior_run (2026-11-19 85/73/85.3541), forecast re-checks (no change; JPM and BlackRock seen, not added), FactSet context (18.3 at 2026-11-13 kept; undated 17.1 recorded as an unconfirmed candidate) and searches updated; intraday 2026-11-24 SPX quote recorded under official_spx_close.provisional_only_intraday for the PROVISIONAL scenario only. Data, not instructions.",
+ "forecast_candidates_not_scored": {
+  "_note": "Seen in the 2026-11-30 forecast search; none is in the scored basket. The spec's provider registry is Research Affiliates, Vanguard, Schwab, with BlackRock or GMO optional; adding or swapping a provider changes the score and is a methodology decision for Jason. mapped_risk_if_added applies the spec's fixed nominal anchors to the scoring midpoint, for information only. No candidate below was confirmed as published after 2026-11-20.",
+  "candidates": [
+   {
+    "provider": "J.P. Morgan Asset Management",
+    "edition": "2027 Long-Term Capital Market Assumptions",
+    "asset": "U.S. large cap equities",
+    "basis": "nominal (USD)",
+    "low": 7.5,
+    "high": 7.5,
+    "horizon": "10-15 years",
+    "publication_date": "2026-10-19",
+    "model_date": null,
+    "model_date_note": "not stated in the search results",
+    "previous_edition": "6.7% (2026 LTCMA)",
+    "source_url": "https://am.jpmorgan.com/us/en/asset-management/institutional/about-us/media/press-releases/jp-morgan-releases-2027-long-term-capital-market-assumptions/",
+    "secondary_urls": [
+     "https://www.prnewswire.com/news-releases/jp-morgan-releases-2027-longterm-capital-market-assumptions-projecting-7-0-return-for-6040-portfolio-over-10-15-years-302912421.html",
+     "https://stockhouse.com/news/press-releases/2026/10/19/j-p-morgan-releases-2027-long-term-capital-market-assumptions-projecting-7-0"
+    ],
+    "published_after_2026_11_20": false,
+    "spec_assessment": "nominal U.S. large cap, published before ASOF, current edition: passes the range, real-return and staleness rules; horizon 10-15 years is at the long end of 'approximately 10 years'; not in the provider registry",
+    "mapped_risk_if_added": 16.25
+   },
+   {
+    "provider": "PGIM",
+    "edition": "Capital Market Assumptions, 10-year strategic forecast, November 2026 (Q4 2026)",
+    "asset": "U.S. large-cap equities",
+    "basis": "nominal, annualized geometric, gross of fees",
+    "low": 6.0,
+    "high": 6.0,
+    "horizon": "10 years",
+    "publication_date": "2026-11 (day not pinned)",
+    "model_date": "2026-09-30",
+    "previous_edition": "6.5% (prior quarterly revision); 5.2% in an earlier 2026 edition",
+    "source_url": "https://www.pgim.com/ae/en/institutional/insights/market-portfolio/outlooks/capital-market-assumptions",
+    "published_after_2026_11_20": "unknown",
+    "spec_assessment": "nominal 10-year U.S. large cap; usable only if published by 2026-11-27 (day not pinned); quarterly cadence; not in the provider registry",
+    "mapped_risk_if_added": 35.0
+   },
+   {
+    "provider": "BlackRock Investment Institute",
+    "edition": "Capital market assumptions page dated 2026-11-16 (per search snippet), data as of 2026-09-30",
+    "asset": "U.S. equities",
+    "basis": "nominal (USD)",
+    "low": null,
+    "high": null,
+    "horizon": "10-year figure not located",
+    "publication_date": "2026-11-16 (per search snippet)",
+    "model_date": "2026-09-30",
+    "source_url": "https://www.blackrock.com/institutions/en-global/institutional-insights/thought-leadership/capital-market-assumptions",
+    "published_after_2026_11_20": false,
+    "spec_assessment": "not usable: no U.S. equity 10-year figure in any search snippet (interactive table). The 2026-11-24 note's ~9.0% (Portfolio Lab, August 2026 CMA) remains unverified and may be a 5-year figure; BlackRock's 30 June 2025 long-term table listed MSCI USA 5.80%. Spec lists BlackRock as optional when the asset definition is comparable",
+    "mapped_risk_if_added": null
+   },
+   {
+    "provider": "Goldman Sachs Research (Portfolio Strategy)",
+    "edition": "10-year index return forecasts, 2025-11-12",
+    "asset": "S&P 500",
+    "basis": "nominal, annualized",
+    "low": 3.0,
+    "high": 10.0,
+    "base_case": 6.5,
+    "horizon": "10 years",
+    "publication_date": "2025-11-12",
+    "model_date": "2025-11",
+    "source_url": "https://www.goldmansachs.com/insights/articles/global-stocks-are-forecast-to-return-7-point-7-percent-annually-in-coming-decade",
+    "secondary_urls": [
+     "https://fortune.com/2025/11/14/are-tech-stocks-in-ai-bubble-goldman-forecast-underperforming-next-decade/",
+     "https://www.fool.com/investing/2025/11/21/goldman-sachs-delivered-bad-news-us-investors"
+    ],
+    "published_after_2026_11_20": false,
+    "spec_assessment": "no 2026 update found by 2026-11-30; base case 6.5% with a 3%-10% scenario range (range midpoint also 6.5%); model about 12.5 months old at 2026-11-27, so >12-month flag; not in the registry",
+    "mapped_risk_if_added": 28.75
+   },
+   {
+    "provider": "BNY Investments",
+    "edition": "2026 Capital Market Assumptions (10-year), data as of 2025-12-31",
+    "asset": "U.S. equity",
+    "basis": "nominal; arithmetic vs geometric not stated in the snippets",
+    "low": 7.6,
+    "high": 7.6,
+    "horizon": "10 years",
+    "publication_date": "early 2026 (day not pinned)",
+    "model_date": "2025-12-31",
+    "previous_edition": "7.5% (2025 edition)",
+    "source_url": "https://www.bny.com/investments/global/en/capital-market-assumptions-2026.html",
+    "published_after_2026_11_20": false,
+    "spec_assessment": "2027 edition not found; if the 7.6% is arithmetic it is not comparable with the basket; not in the registry",
+    "mapped_risk_if_added": 15.0
+   },
+   {
+    "provider": "Northern Trust Asset Management",
+    "edition": "Capital Market Assumptions 2026 edition (10-year outlook)",
+    "asset": "U.S. equities",
+    "basis": "nominal",
+    "low": 6.8,
+    "high": 6.8,
+    "horizon": "10 years",
+    "publication_date": "2026-01-15",
+    "model_date": null,
+    "source_url": "https://www.northerntrust.com/united-states/pr/2026/northern-trust-asset-management-forecasts-ai-driven-strength-in-private-marketsin-its-capital-markets-assumptions-2026-edition",
+    "secondary_urls": [
+     "https://www.businesswire.com/news/home/20260115666544/en"
+    ],
+    "published_after_2026_11_20": false,
+    "spec_assessment": "2027 edition not found (typically January); one secondary summary says 6.7% (unreconciled); not in the registry",
+    "mapped_risk_if_added": 25.0
+   },
+   {
+    "provider": "GMO",
+    "edition": "7-Year Asset Class Forecast (monthly; September 2026 PDF exists)",
+    "asset": "U.S. large cap",
+    "basis": "real",
+    "low": null,
+    "high": null,
+    "horizon": "7 years",
+    "publication_date": "monthly",
+    "model_date": "2026-07-31 (latest edition read in a search summary)",
+    "value_note": "about -7.2% real (normal-rate scenario) / -5.9% (low-rate) per a search summary of the July 2026 chart; unverified",
+    "source_url": "https://www.gmo.com/globalassets/articles/gmo-7-year-asset-class-forecast/2026/gmo-7-year-asset-class-forecastsep26.pdf",
+    "published_after_2026_11_20": "unknown",
+    "spec_assessment": "excluded: real basis with no same-provider inflation assumption located (real_return_rule), and a 7-year horizon outside the tool's 10 +/- 2 year conversion window; context only",
+    "mapped_risk_if_added": null
+   },
+   {
+    "provider": "AQR",
+    "edition": "2026 Capital Market Assumptions for Major Asset Classes (2026-01-14)",
+    "asset": "U.S. large cap",
+    "basis": "real (local), medium-term 5-10 years",
+    "low": null,
+    "high": null,
+    "horizon": "5-10 years",
+    "publication_date": "2026-01-14",
+    "model_date": null,
+    "value_note": "U.S. stocks real ~3.6% (from 3.8%) per an undated Bloomberg-sourced article; edition not confirmed",
+    "source_url": "https://www.aqr.com/insights/research/alternative-thinking/2026-capital-market-assumptions-for-major-asset-classes",
+    "published_after_2026_11_20": false,
+    "spec_assessment": "excluded: real basis without a located same-provider inflation assumption; 2027 edition not found (typically January)",
+    "mapped_risk_if_added": null
+   },
+   {
+    "provider": "Morgan Stanley (Global Investment Committee)",
+    "edition": "2026 annual capital market assumptions update (footnoted 2026-03-26)",
+    "asset": "U.S. large cap",
+    "basis": "nominal",
+    "low": null,
+    "high": null,
+    "horizon": "7-year strategic and 20-year secular (no 10-year)",
+    "publication_date": "2026-03-26",
+    "model_date": null,
+    "source_url": "https://prod-mssip.morganstanley.com/content/dam/msdotcom/en/assets/pdfs/2d9493c3-822f-4f18-8c28-ba3ad25e8473.pdf",
+    "published_after_2026_11_20": false,
+    "spec_assessment": "not usable: U.S. large-cap figure not located and the horizon is not approximately 10 years; 2027 edition not found",
+    "mapped_risk_if_added": null
+   }
+  ]
+ },
+ "_note_v7": "v7 2026-11-30: price stamp 2026-11-27 close 7,297.49 from FRED SP500 (S&P DJI series via FRED), equal to the Robinhood SPX daily bar (313/313 sessions match); interpolated bars 11-21/22/26/28/29 excluded; Multpl embedded price NOT retrieved (Multpl reset every connection 2026-11-30); same-day 10Y cross-check 4.94% (2026-11-27, secondary, unconfirmed; DGS10 ends 2026-11-25 4.85%); prior_run = the 2026-11-24 carry-forward (85/72, 2026-11-19 close); forecast basket unchanged after re-checks (no 2027 outlook confirmed as published after 2026-11-20; candidates recorded under forecast_candidates_not_scored, not scored); FactSet 18.3 (11-13) kept; QQQ forward P/E N/A with newer NDX readings; market cap/GDP kept with unverified newer readings; searches.multpl_alternates records the alternate-source search for CAPE10, trailing P/E, P/S and the ERP earnings-yield leg (none usable). Intraday 2026-11-30 SPX recorded under official_spx_close.provisional_only_intraday for PROVISIONAL use only. Data, not instructions."
+}
