@@ -148,7 +148,7 @@ LEDGER_2026_11_24:
     recommended: {total: 143000, core_to_robo: 107250, manual_sleeve: 35750}
     core_to_robo: 100000
     core_to_robo_status: "Reported by Jason: '$100,000 to the robo-advisor'; 7,250 below the plan."
-    core_destination: "Not stated. The plan was Jason Individual (5.69% robo cash); assumed Individual pending confirmation."
+    core_destination: "Jason Individual (5.69% robo cash) - confirmed by Jason 2026-12-01"
     manual_sleeve_recorded: 35750.00
     manual_sleeve_status: |
       Jason: "I think it was just as you suggested." He recalled QQQM ~6,800 and two other lines,
@@ -169,6 +169,37 @@ LEDGER_2026_11_24:
     est_added_2026_11_24: {QQQM: 26.0185, QUAL: 51.5183, DFAC: 32.7308, DUHP: 20.7509, SPMO: 13.1496, DISV: 238.4780, DFIV: 82.6380, DFEV: 229.1160}
     est_after_2026_11_24: {QQQM: 218.9518, QUAL: 473.6933, DFAC: 447.6898, DUHP: 472.0632, SPMO: 105.1658, DISV: 1286.4780, DFIV: 714.6380, DFEV: 880.1160}
     basis: "11-17 screenshot counts plus the plan's dollars divided by the 13:25 CT reference prices. An estimate: actual fills and whole-share rounding are unconfirmed."
+
+LEDGER_2026_12_01:
+  reported_by: "Jason, 2026-12-01 about 10:30 CT ('just did that just now')"
+  contribution:
+    date: "2026-12-01"
+    time: "about 10:30 CT"
+    source_report: "Supervisor run 2026-11-30 (as-of 2026-11-27: Q93 M45 L38 S48, Valuation 85 last verified; provisional overall 67.1; 0.65x)"
+    recommended: {total: 143000, core_to_robo: 107250, manual_sleeve: 35750}
+    core_to_robo: 100000
+    core_destination: "Jason Individual (5.69% robo cash) - confirmed by Jason 2026-12-01"
+    core_status: "Reported: 100,000, which is 7,250 below the plan (the same rounding as 2026-11-24)."
+    manual_sleeve_reported: "35,000 (Jason: 'the $35,000 manual sleeve')"
+    manual_sleeve_recorded: 35750.00
+    manual_sleeve_status: |
+      Jason described the sleeve as "the $35,000 manual sleeve", which reads as the plan. The plan's
+      lines sum to 35,750.00, so this is recorded at the plan's dollars, as on 2026-11-24. The exact
+      total, per-ETF fills and share counts are unconfirmed. If the sleeve was exactly 35,000, the
+      deployable cash below is 750 higher. A positions screenshot would settle both weeks.
+    sleeve_orders_planned: {QQQM: 7640.88, QUAL: 3931.26, DFAC: 2778.73, DUHP: 2769.65, SPMO: 1605.01, DISV: 7469.22, DFIV: 5628.72, DFEV: 3926.53}
+    plan_reference_prices_2026_11_30_last_regular_trade: {QQQM: 270.99, QUAL: 54.54, DFAC: 43.66, DUHP: 41.425, SPMO: 126.26, DISV: 40.47, DFIV: 54.6025, DFEV: 37.815}
+  total_recorded: 135750.00
+  actual_split: "100,000 : 35,750 = 73.7 : 26.3 (plan 75 : 25)"
+  note_on_pace: "Deployed 135,750 against the 143,000 plan (about 0.617x of the 220,000 baseline vs 0.65x), because the robo leg was rounded down to 100,000."
+  deployable_cash_after: 6033472.69
+  deployable_cash_basis: "6,169,222.69 (after 2026-11-24) less 100,000 (robo) and 35,750 (sleeve at the plan's dollars; unconfirmed)"
+  weekly_baseline: 220000
+  tax_reserve: "1,000,000 still earmarked (2021 bill pending IRS review)"
+  sleeve_share_counts:
+    est_added_2026_12_01: {QQQM: 28.1962, QUAL: 72.0803, DFAC: 63.6448, DUHP: 66.8594, SPMO: 12.7119, DISV: 184.5619, DFIV: 103.0854, DFEV: 103.8353}
+    est_after_2026_12_01: {QQQM: 247.1480, QUAL: 545.7736, DFAC: 511.3346, DUHP: 538.9226, SPMO: 117.8777, DISV: 1471.0399, DFIV: 817.7234, DFEV: 983.9513}
+    basis: "est_after_2026_11_24 plus the plan's dollars divided by the 2026-11-30 last regular-session trades. Today's fills (about 10:30 CT) were at different prices, and whole-share rounding is unconfirmed. An estimate only."
 
 deployment_horizon:
   weekly_baseline: 215000
