@@ -202,7 +202,9 @@ LEDGER_2026_12_01:
     basis: "est_after_2026_11_24 plus the plan's dollars divided by the 2026-11-30 last regular-session trades. Today's fills (about 10:30 CT) were at different prices, and whole-share rounding is unconfirmed. An estimate only."
 
 deployment_horizon:
-  weekly_baseline: 215000
+  weekly_baseline: 220000
+  weekly_baseline_note: "Corrected 2026-12-10 from a stale 215000 (the withdrawn 2026-09-18 placeholder). Eras: 312,500 through 2026-08-23; 250,000 from 2026-08-24; 205,000 from 2026-09-18; 220,000 from 2026-11-19 (6,304,972.69 / 28.6 weeks)."
+  superseded_baseline_2026_09_18: 205000
   superseded_baseline_2026_08_24: 250000
   weeks_at_1_0x: 28.6
   weeks_at_0_65x: 44.0

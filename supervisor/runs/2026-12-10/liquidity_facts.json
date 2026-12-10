@@ -1,0 +1,924 @@
+{
+ "retrieved": "2026-12-10",
+ "retrieval_method": "WebSearch result summaries only (federalreserve.gov and newyorkfed.org blocked by policy; WebFetch of a news host failed DNS from this session: trendandticker.com returned ENOTFOUND on 2026-12-10, so no further news page was opened; home.treasury.gov not attempted (refused by the proxy, CONNECT 403, on 2026-11-24) and fiscaldata.treasury.gov not tried, so as not to route around that refusal). FRED fredgraph.csv over HTTPS: the tool's 16 series via tools/liquidity_credit.py --fetch (2026-12-10T16:39:04Z) plus SRFTSYD, RRPONTSYAWARD, DPCREDIT, DFEDTARL/DFEDTARU, EFFR, SOFR1/SOFR25/SOFR75/SOFR99, SOFRVOL, RPONTTLD/RPONMBSD/RPONAGYD and H.4.1 WDTGAL/WORAL/WLRRAL (2026-12-10T16:39:36Z); the FRED release calendar (rid=20) and the FRED WRESBAL, RPONTSYD, IORB and SRFTSYD series pages for release timestamps (16:42Z). Secondary-sourced except the FRED values",
+ "operating_period": "2026-11-16 through 2026-12-11",
+ "reserve_management_purchases_planned_B": 0.0,
+ "reinvestment_purchases_planned_B": 14.0,
+ "active_qt": false,
+ "schedule_confirmed_primary": false,
+ "schedule_status": "Secondary only: Newsquawk headline 'NY Fed says the Desk plans around USD 14bln of reinvestment purchases and no reserve management purchases between November 16th and December 11th' (prev period 14.6bln); Bloomberg Law (2026-11-13), rallies.ai, ox8.us (2026-11-14) and the Reuters headline on marketscreener/devdiscourse agree on about 14B and no RMP, a fourth straight period without RMP. NY Fed Treasury Securities Operational Details page not reachable (policy-blocked). This schedule runs through Fri 2026-12-11 and is still the current one on the 2026-12-10 report date. The 2026-12-09 implementation note (effective 2026-12-10) set no purchase amount: it keeps the 'when appropriate' bill-purchase authority, Treasury rollovers at auction and agency reinvestment into bills, and no Desk statement or supplementary schedule accompanied the decision (WebSearch 2026-12-10). The next schedule (period starting about Mon 2026-12-14) is due around the ninth business day of December, Fri 2026-12-11, and was not published at retrieval (last check 2026-12-10 16:58Z); it supersedes this one immediately. Pre-meeting reports of an RMP restart (strategists about 25B a month rising to 45B; bank estimates of roughly 5-15B to start) are forecasts, not a schedule. Re-checked 2026-11-24, 2026-11-30 and 2026-12-10: no change, supplementary or intermeeting purchase announcement found, including around the month-end standing repo take-up (totals 23.15B on 11-27, 41.67B on 11-30, 34.01B on 12-01).",
+ "prior_period": {
+  "operating_period": "2026-10-15 through 2026-11-13",
+  "reserve_management_purchases_planned_B": 0.0,
+  "reinvestment_purchases_planned_B": 14.6
+ },
+ "fomc_2026_10_28": {
+  "confirmed": false,
+  "balance_sheet_or_standing_repo_change": "none found",
+  "implementation_note_found": true,
+  "iorb_pct": 3.9,
+  "iorb_effective": "2026-10-29",
+  "standing_repo_rate_pct": 4.0,
+  "on_rrp_rate_pct": 3.75,
+  "on_rrp_per_counterparty_limit_B": 160,
+  "status": "Superseded on 2026-12-10 by the 2026-12-09 implementation note (see FOMC 2026-12-09). Historical: the 2026-10-28 note (WebSearch snippet; host blocked) maintained IORB 3.90% effective 2026-10-29, standing overnight repo 4.0% and ON RRP 3.75% with a 160B per-counterparty limit; FRED shows those rates unchanged through 2026-12-09 (IORB, SRFTSYD, RRPONTSYAWARD, DFEDTARL/U) and DPCREDIT 4.00 through 2026-12-08, and no intermeeting action was found. Its balance-sheet directive text was never retrieved",
+  "superseded_by": "fomc_2026_12_09",
+  "superseded_effective": "2026-12-10"
+ },
+ "sources": [
+  {
+   "fact": "Reinvestment purchases about 14B and no RMP for 2026-11-16..2026-12-11",
+   "url": "https://www.newsquawk.com/headlines/ny-fed-says-the-desk-plans-around-usd-14bln-of-reinvestment-purchases-and-no-reserve-management-purchases-between-november-16th-and-december-11th",
+   "source_date": "2026-11-13 (inferred: ninth business day of November excluding the 2026-11-11 holiday; headline undated in snippet)",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "New York Fed desk plans about $14 billion in purchases over next month",
+   "url": "https://rallies.ai/news/new-york-fed-desk-plans-about-14-billion-in-purchases-over-next-month-0cb0ccde4956e73d",
+   "source_date": "2026-11-13 (inferred)",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "New York Fed plans $14 billion in Treasury bill reinvestment, down from 14.6B planned for the prior period",
+   "url": "https://ox8.us/2026/11/14/new-york-fed-treasury-bill-reinvestment-november-2026/",
+   "source_date": "2026-11-14",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "IORB 3.90 through 2026-11-30 (FRED IORB); target range 3.75-4.00 through 2026-11-30 (FRED DFEDTARL/DFEDTARU); administered-rate rows, used only for the no-change check, not scored",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IORB",
+   "source_date": "2026-11-30",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "ON RRP award rate 3.75 through 2026-11-27 (FRED RRPONTSYAWARD)",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RRPONTSYAWARD",
+   "source_date": "2026-11-30",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "Prior period 2026-10-15..2026-11-13: about 14.6B reinvestment (prev 15.6B)",
+   "url": "https://www.newsquawk.com/headlines/ny-fed-desk-plans-to-conduct-c-usd-146bln-in-reinvestment-purchases-between-oct-15th-and-nov-13th",
+   "source_date": "2026-10-14 (inferred from companion roic.ai item; headline undated in snippet)",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "Authoritative schedule page (not reachable from this environment)",
+   "url": "https://newyorkfed.org/markets/domestic-market-operations/monetary-policy-implementation/treasury-securities/treasury-securities-operational-details",
+   "source_date": "N/A",
+   "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)"
+  },
+  {
+   "fact": "Implementation note 2026-10-28: IORB 3.90% effective 2026-10-29; standing repo 4.0%; ON RRP 3.75%, 160B per-counterparty limit",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261028a1.htm",
+   "source_date": "2026-10-28",
+   "note": "surfaced by WebSearch 2026-11-05 as snippets only; host blocked, not fetched",
+   "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)"
+  },
+  {
+   "fact": "October FOMC minutes: RMP kept at zero, reserves ample (secondary)",
+   "url": "https://stockanalysis.com/news/fed-minutes-october-2026/",
+   "source_date": "2026-11-18",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "H.4.1 for the week ending 2026-11-25 released Fri 2026-11-27 (FRED calendar 'Friday November 27, 2026 3:30 pm'; moved from Thursday by Thanksgiving); next releases Thu 2026-12-03 and Thu 2026-12-10",
+   "url": "https://fred.stlouisfed.org/releases/calendar?rid=20&y=2026",
+   "source_date": "2026-11-30",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "Hammack 2026-11-17 Brookings speech: SRF first, outright purchases temporary and targeted (secondary)",
+   "url": "https://www.clevelandfed.org/collections/press-releases/2026/pr-20261117-cleveland-fed-president-hammack-speech",
+   "source_date": "2026-11-17",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "Same Reuters headline: New York Fed desk plans about 14B of purchases over the next month (corroborates the 2026-11-16..2026-12-11 schedule)",
+   "url": "https://www.marketscreener.com/news/new-york-fed-desk-plans-to-conduct-purchases-worth-about-14-billion-over-next-month-ce785eded98af224",
+   "source_date": "undated in summary (2026-11-13 inferred)",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "Same Reuters headline (syndication)",
+   "url": "https://www.devdiscourse.com/article/international/4006829-new-york-fed-desk-plans-to-conduct-purchases-worth-about-14-billion-over-next-month",
+   "source_date": "undated in summary (2026-11-13 inferred)",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "Standing repo minimum bid rate 4.00 from 2026-09-17 through 2026-11-27 (FRED SRFTSYD); no change",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SRFTSYD",
+   "source_date": "2026-11-30",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "Overnight repo operations 2026-11-27: Treasury 22.750B (RPONTSYD), MBS 0.400B (RPONMBSD), agency 0.000B (RPONAGYD), total 23.150B (RPONTTLD); largest daily total since 30.500B on 2026-02-17",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RPONTTLD",
+   "source_date": "2026-11-30",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "H.4.1 week ending 2026-11-25 posted on FRED Fri 2026-11-27 ('Updated Nov 27, 2026 3:31 PM CST'; next update Dec 3, 2026)",
+   "url": "https://fred.stlouisfed.org/series/WRESBAL",
+   "source_date": "2026-11-30",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "H.4.1 release page titled 'H.4.1 - November 27, 2026' (corroborates the release date)",
+   "url": "https://www.federalreserve.gov/releases/h41/current/",
+   "source_date": "2026-11-27",
+   "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)"
+  },
+  {
+   "fact": "Standing repo usage 23.15B on Fri 2026-11-27 in the first of two daily operations, a 9-month high; attributed to auction settlements and month-end balance-sheet reporting",
+   "url": "https://www.gate.tr/en/news/detail/feds-standing-repo-facility-usage-hits-9-month-high-at-2315b-on-friday-57427",
+   "source_date": "2026-11-27",
+   "type": "secondary (WebSearch result summary; WebFetch failed DNS)"
+  },
+  {
+   "fact": "December 2026 FOMC meeting 2026-12-08/09 (see december_2026_fomc_dates)",
+   "url": "https://fedratecalc.com/fomc-meeting-schedule/december-2026/",
+   "source_date": "accessed 2026-11-30",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "Implementation note 2026-12-09: IORB 4.15%, standing repo 4.25%, ON RRP 4.00% (160B per-counterparty limit), primary credit 4.25%, all effective 2026-12-10; directive keeps 'when appropriate' bill purchases with no amount, Treasury rollovers and agency reinvestment",
+   "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a1.htm",
+   "source_date": "2026-12-09",
+   "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)"
+  },
+  {
+   "fact": "Statement PDF with the Desk directive text (snippet)",
+   "url": "https://www.federalreserve.gov/monetarypolicy/files/monetary20261209a1.pdf",
+   "source_date": "2026-12-09",
+   "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)"
+  },
+  {
+   "fact": "IORB 3.90 through 2026-12-09 and 4.15 on 2026-12-10 (FRED IORB; posted 2026-12-09 15:31 CT)",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IORB",
+   "source_date": "2026-12-10 (fetched 16:39-16:42Z)",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "SRFTSYD 4.00 and RRPONTSYAWARD 3.75 through 2026-12-09; DPCREDIT 4.00 through 2026-12-08; DFEDTARL/U 3.75/4.00 through 2026-12-09; post-hike rows not yet posted",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SRFTSYD",
+   "source_date": "2026-12-10 (fetched 16:39-16:42Z)",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "Target range 4.00-4.25%, vote 12-0, primary credit 4.25% effective 2026-12-10",
+   "url": "https://trendandticker.com/news/markets/capital-markets/2026-12-09/fed-raises-rates-to-4-25-percent-unanimous-vote",
+   "source_date": "2026-12-09",
+   "type": "secondary (WebSearch result summary); WebFetch failed ENOTFOUND"
+  },
+  {
+   "fact": "Fed unanimously raises rates to 4.00-4.25%",
+   "url": "https://political.org/2026/12/10/fed-unanimously-raises-rates-to-4-00-4-25-signals-more-hikes-in-2027-as-treasury-yields-pull-back/",
+   "source_date": "2026-12-10",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "No RMP over the period ending Dec. 11; about 14B reinvestment; fourth straight month",
+   "url": "https://news.bgov.com/banking-law/fed-extends-halt-to-reserve-management-purchases-to-mid-december",
+   "source_date": "2026-11-13",
+   "type": "secondary (WebSearch result summary)"
+  },
+  {
+   "fact": "Month-end standing repo: RPONTSYD 8.216B (11-30), 22.354B (12-01), 2.501B (12-02); RPONTTLD 41.668B, 34.010B, 2.604B; test-size from 12-03 (Treasury) and 12-04 (total)",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RPONTSYD",
+   "source_date": "2026-12-10 (fetched 16:39-16:42Z)",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "SOFR 4.03 (11-30) to 3.91 (12-04..12-09); EFFR 3.89; SOFR99 4.10 on 11-30",
+   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR",
+   "source_date": "2026-12-10 (fetched 16:39-16:42Z)",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "About 65B of standing repo over 11-27 and 11-30, nearly 42B on 11-30 mostly against MBS",
+   "url": "https://www.kitco.com/news/off-the-wire/2026-11-30/us-banks-tap-fed-repo-facility-65-billion-month-end-funding-pressure",
+   "source_date": "2026-11-30",
+   "type": "secondary (WebSearch result summary) (Reuters)"
+  },
+  {
+   "fact": "H.4.1 week ending 2026-12-02 released Thu 2026-12-03 (WRESBAL 'Updated: Dec 3, 2026 3:32 PM CST'; next release Dec 10, 2026)",
+   "url": "https://fred.stlouisfed.org/series/WRESBAL",
+   "source_date": "2026-12-10 (fetched 16:39-16:42Z)",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "H.4.1 release calendar: Thu 2026-12-03 and Thu 2026-12-10 3:30 pm CT",
+   "url": "https://fred.stlouisfed.org/releases/calendar?rid=20&y=2026",
+   "source_date": "2026-12-10 (fetched 16:39-16:42Z)",
+   "type": "primary (FRED)"
+  },
+  {
+   "fact": "DTS TGA closing balances 944,665M (12-02), 888,126M (12-03), 871,712M (12-04), 885,747M (12-07), 860,601M (12-08)",
+   "url": "https://www.indexbox.io/blog/us-treasury-general-account-falls-25146-to-860601-on-december-8-2026/",
+   "source_date": "2026-12-08",
+   "type": "secondary (WebSearch result summary) citing the FiscalData DTS"
+  },
+  {
+   "fact": "Stopgap P.L. 119-103 expires 23:59 ET 2026-12-11; House passed a stopgap 344-74 on 2026-12-09; Senate package failed a procedural vote; unresolved at retrieval",
+   "url": "https://www.washingtonpost.com/business/2026/12/09/house-votes-avert-shutdown-senate-still-pursuing-separate-plan/",
+   "source_date": "2026-12-09",
+   "type": "secondary (WebSearch result summary)"
+  }
+ ],
+ "report_date": "2026-12-10",
+ "schedule_recheck": {
+  "date": "2026-12-10",
+  "result": "no change found to the 2026-11-16..2026-12-11 schedule (0B RMP, about 14B reinvestment); Bloomberg Law (2026-11-13) adds a corroborating report; no supplementary, intermeeting or post-FOMC purchase announcement found through 2026-12-10 16:58Z (last search); the 2026-12-09 implementation note set no purchase amount; the next schedule is due about Fri 2026-12-11 and was not yet published",
+  "confirmed": false,
+  "sources": [
+   {
+    "url": "https://www.newsquawk.com/headlines/ny-fed-says-the-desk-plans-around-usd-14bln-of-reinvestment-purchases-and-no-reserve-management-purchases-between-november-16th-and-december-11th",
+    "date": "2026-11-13 (inferred)"
+   },
+   {
+    "url": "https://ox8.us/2026/11/14/new-york-fed-treasury-bill-reinvestment-november-2026/",
+    "date": "2026-11-14"
+   },
+   {
+    "url": "https://investinglive.com/stocks/no-the-fed-isn-t-pumping-1-756-billion-into-markets-on-friday-morning-what-that-viral-post-gets-wrong/",
+    "date": "2026-11 (undated in snippet)",
+    "note": "describes scheduled reinvestment operations within the same period; no schedule change"
+   },
+   {
+    "url": "https://tellerwindow.newyorkfed.org/2026/03/31/the-implementation-of-reserve-management-purchases-to-maintain-ample-reserves/",
+    "date": "2026-03-31",
+    "note": "schedule announced around the ninth business day; surfaced by search only, host blocked"
+   },
+   {
+    "url": "https://www.marketscreener.com/news/new-york-fed-desk-plans-to-conduct-purchases-worth-about-14-billion-over-next-month-ce785eded98af224",
+    "date": "undated in summary (2026-11-13 inferred)",
+    "note": "Reuters headline, about 14B over the next month"
+   },
+   {
+    "url": "https://www.devdiscourse.com/article/international/4006829-new-york-fed-desk-plans-to-conduct-purchases-worth-about-14-billion-over-next-month",
+    "date": "undated in summary (2026-11-13 inferred)",
+    "note": "Reuters syndication"
+   },
+   {
+    "url": "https://news.bgov.com/banking-law/fed-extends-halt-to-reserve-management-purchases-to-mid-december",
+    "date": "2026-11-13",
+    "note": "Bloomberg Law: no RMP over the monthly period ending Dec. 11, about 14B reinvestment; the hiatus read as confidence in funding markets"
+   },
+   {
+    "url": "https://www.federalreserve.gov/monetarypolicy/files/monetary20261209a1.pdf",
+    "date": "2026-12-09",
+    "note": "directive keeps 'when appropriate' bill purchases; no amount (snippet only)"
+   }
+  ],
+  "previous_rechecks": [
+   "2026-11-20",
+   "2026-11-24",
+   "2026-11-30"
+  ],
+  "dating_check": "A WebSearch summary on 2026-11-30 speculated that the Newsquawk headline might be from 2025. The dates fit 2026: 2026-11-16 is the Monday after the prior period ended Fri 2026-11-13, while 2025-11-16 was a Sunday and reserve management purchases began only in December 2025 (secondary); ox8.us dated 2026-11-14 reports the same 14B plan. Kept as the 2026 schedule. Bloomberg Law (2026-11-13) describes the period ending Dec. 11 as the fourth straight month without RMP, consistent with 2026. A 2026-12-10 search also surfaced an NY Fed past-schedule PDF named HTPC_1212_0114_2026 (resources.newyorkfed.org, policy-blocked, not fetched): by its dates it is the 2025-12-12..2026-01-14 period (2026-12-12 is a Saturday), not a new December 2026 schedule."
+ },
+ "h41_note": "H.4.1 for the week ending 2026-12-02 was released Thursday 2026-12-03: the FRED release calendar (rid=20) lists 'Thursday December 03, 2026 ... 3:30 pm' (Central) and FRED's WRESBAL page shows 'Updated: Dec 3, 2026 3:32 PM CST' (both fetched 2026-12-10T16:42Z). FRED values: WRESBAL 2,905.4B (week average; 1w -58.2B from 2,963.7B; 4w -24.7B from 2,930.1B on 11-04), WTREGEN 962.7B (week average; 1w +60.7B from 902.0B; 4w +5.5B), WDTGAL 944.7B (Wednesday level; 1w +21.1B from 923.6B), WALCL 6,737.8B (Wednesday level; 1w +5.7B; 4w -10.4B), WLCFLPCL 9.125B (1w +0.239B), SWPT 0.118B (1w -0.027B), WORAL 2.604B (repo held on Wednesday 2026-12-02, the tail of the month-end take-up). The one-week reserve decline (-58.2B) roughly matches the TGA week-average rise (+60.7B); attribution is approximate, not an identity. On the 2026-12-10 report date this H.4.1 is 8 calendar days old: at the spec limit, not over it (the -5 applies only when older than 8). The next H.4.1 (week ending 2026-12-09) is scheduled Thursday 2026-12-10 3:30 pm CT, after this retrieval; the tool's one-day publication lag admits a 2026-12-09 row on report date 2026-12-10, so a cache refetched after that release would score the newer week: state which H.4.1 week was scored.",
+ "minutes_2026_11_18_balance_sheet": {
+  "value": "Reserve management purchases kept at zero; reserves judged ample; no standing repo or ON RRP parameter change reported",
+  "confirmed": false,
+  "basis": "secondary summaries of the minutes; balance-sheet section of the primary text not retrieved (federalreserve.gov blocked). Key deliberately not prefixed 'fomc_' so the tool's policy line and confidence check are unchanged.",
+  "sources": [
+   {
+    "url": "https://stockanalysis.com/news/fed-minutes-october-2026/",
+    "date": "2026-11-18"
+   },
+   {
+    "url": "https://www.federalreserve.gov/monetarypolicy/files/fomcminutes20261028.pdf",
+    "date": "2026-11-18",
+    "note": "surfaced by search only; host blocked"
+   }
+  ],
+  "rechecked": "2026-11-24: no contradicting report found; further coverage of the minutes concerns AI-related debt (financial-stability context), not the balance-sheet parameters. 2026-11-30: no contradicting report found. 2026-12-10: no contradicting report found; for current policy, superseded by the 2026-12-09 implementation note."
+ },
+ "standing_repo_context": {
+  "value": "Month-end turn (spec window 2026-11-27, 11-30, 12-01, 12-02) completed, then normalized. FRED RPONTSYD (Treasury collateral, the tool's proxy): 22.750B (11-27), 8.216B (11-30), 22.354B (12-01), 2.501B (12-02), then test-size 0.003B (12-03), 0.001B (12-04), 0.003B (12-07), 0.104B (12-08), 0.005B (12-09). RPONTTLD totals: 23.150B, 41.668B (MBS 33.451B), 34.010B (MBS 11.653B), 2.604B, 1.010B (MBS 1.005B), then 0.001-0.106B; 41.668B on 11-30 is the largest daily total of 2026 and the largest since 74.6B on 2025-12-31, and 11-27 plus 11-30 (64.8B) the largest two-day sum since the 2025-26 year-end. SOFR 4.03 (11-30), 4.02 (12-01), 3.99 (12-02), 3.93 (12-03), 3.91 (12-04 through 12-09) vs IORB 3.90: +13, +12, +9, +3, then +1bp; SOFR 99th percentile 4.10 on 11-30 and above the 4.00% standing repo minimum bid through 12-03 (4.02), 3.98-3.99 since 12-04; EFFR 3.89 from 11-30 through 12-09 (IORB -1bp); ON RRP 0.242-0.940B. Secondary (Reuters via Kitco 2026-11-30 and The Star 2026-12-02): about 65B over 11-27 and 11-30, the largest two-day draw since the end of last December, nearly 42B on 11-30 mostly against MBS; ING's Padhraic Garvey cautioned against reading it as a sustained problem, a Curvature Securities strategist called the pressure heavier than expected. Au79's '8.216B on 11-30' is the Treasury-collateral component (RPONTSYD), not a conflict with the 41.7B total. Standing repo minimum bid 4.00% through 2026-12-09 (FRED SRFTSYD) and 4.25% from 2026-12-10 per the 2026-12-09 implementation note (not yet on FRED). No change to standing-repo access, counterparties, limits or the full-allotment format found. Hammack (2026-11-17, Brookings) on SRF-first intervention remains policy-design commentary, not a facility change.",
+  "confirmed": false,
+  "sources": [
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RPONTSYD",
+    "date": "2026-11-30"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR",
+    "date": "2026-11-30"
+   },
+   {
+    "url": "https://www.clevelandfed.org/collections/press-releases/2026/pr-20261117-cleveland-fed-president-hammack-speech",
+    "date": "2026-11-17",
+    "note": "surfaced by WebSearch; not fetched"
+   },
+   {
+    "url": "https://www.investing.com/news/economy-news/fed-needs-to-prepare-for-bondmarket-intervention-during-calm-times-hammack-says-5033340",
+    "date": "2026-11-17 (Reuters)"
+   },
+   {
+    "url": "https://www.newsquawk.com/headlines/feds-hammack-says-requiring-banks-to-use-the-standing-repo-facility-daily-to-meet-reserve-needs-could-help-ease-reluctance-to-use-it",
+    "date": "undated in snippet"
+   },
+   {
+    "url": "https://fxstreet.com/news/federal-reserve-intervention-framework-evolves-bny-202611241459",
+    "date": "2026-11-24",
+    "note": "BNY note on Hammack/Logan intervention remarks; context"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RPONTTLD",
+    "date": "2026-11-30",
+    "note": "total 23.150B on 11-27; RPONMBSD 0.400B, RPONAGYD 0.000B"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR99",
+    "date": "2026-11-30",
+    "note": "4.02 (11-24), 4.03 (11-25), 4.08 (11-27); SOFR75 4.03 on 11-27; EFFR 3.88"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SRFTSYD",
+    "date": "2026-11-30",
+    "note": "4.00 since 2026-09-17"
+   },
+   {
+    "url": "https://www.gate.tr/en/news/detail/feds-standing-repo-facility-usage-hits-9-month-high-at-2315b-on-friday-57427",
+    "date": "2026-11-27",
+    "note": "secondary; WebSearch summary only (WebFetch failed DNS)"
+   },
+   {
+    "url": "https://martyau79.substack.com/p/28nov2026-traditional-markets-and",
+    "date": "2026-11-28",
+    "note": "secondary; H.4.1 repo 1M on 11-25 and SOFR 99th pct 4.02 on 11-24 (both match FRED); forecast for 11-30"
+   },
+   {
+    "url": "https://martyau79.substack.com/p/30nov2026-traditional-markets-and",
+    "date": "2026-11-30",
+    "note": "secondary; pre-settlement month-end expectations, not results"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RPONTTLD",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "note": "41.668B (11-30), 34.010B (12-01), 2.604B (12-02), 1.010B (12-03); MBS via RPONMBSD"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "note": "4.03 (11-30) to 3.91 (12-04..12-09); SOFR99 4.10 on 11-30"
+   },
+   {
+    "url": "https://www.kitco.com/news/off-the-wire/2026-11-30/us-banks-tap-fed-repo-facility-65-billion-month-end-funding-pressure",
+    "date": "2026-11-30",
+    "note": "Reuters: about 65B over two days; nearly 42B on 11-30 mostly MBS; Garvey (ING) and Curvature quotes; secondary"
+   },
+   {
+    "url": "https://www.thestar.com.my/business/business-news/2026/12/02/us-banks-tap-fed-repo-facility-for-us65bil",
+    "date": "2026-12-02",
+    "note": "Reuters syndication; secondary"
+   },
+   {
+    "url": "https://247wallst.com/investing/2026/12/01/banks-just-pulled-65-billion-from-the-feds-standing-repo-facility-in-2-days/",
+    "date": "2026-12-01",
+    "note": "65B in two days; secondary"
+   },
+   {
+    "url": "https://en.econreporter.com/58616/feds-standing-repo-back-at-work-dec2026/",
+    "date": "2026-12 (undated in summary)",
+    "note": "41.7B on 11-30, highest since December 2025; secondary"
+   },
+   {
+    "url": "https://fattail.ai/standing-repo-facility-417bn-largest-2026/",
+    "date": "2026-11-30/12-01 (inferred)",
+    "note": "41.7B, largest of 2026; secondary"
+   },
+   {
+    "url": "https://seekingalpha.com/article/4973846-fed-standing-repo-operations-back-at-work-with-usage-above-usd-23-billion-for-3-days",
+    "date": "2026-12 (undated in summary)",
+    "note": "usage above 23B for three days (11-27, 11-30, 12-01 totals); secondary"
+   },
+   {
+    "url": "https://martyau79.substack.com/p/01dec2026-traditional-markets-and",
+    "date": "2026-12-01",
+    "note": "secondary; 8.216B (Treasury component) on 11-30"
+   },
+   {
+    "url": "https://srnnews.com/us-banks-tap-fed-repo-facility-for-65-billion-as-month-end-funding-pressure-weighs/",
+    "date": "2026-11-30 (inferred)",
+    "note": "Reuters syndication; its 'Treasury settlements drained 82B' figure was not corroborated"
+   }
+  ],
+  "month_end_turn": {
+   "window": "2026-11-27 (penultimate business day of November) through 2026-12-02 (second business day of December): the spec's last-two/first-two business-day window",
+   "2026-11-27": {
+    "rpontsyd_B": 22.75,
+    "rpontsyd_note": "Treasury collateral only; the series the tool scores",
+    "rponttld_B": 23.15,
+    "rponmbsd_B": 0.4,
+    "rponagyd_B": 0.0,
+    "sofr_pct": 3.98,
+    "iorb_pct": 3.9,
+    "sofr_minus_iorb_bp": 8,
+    "sofr_p75_pct": 4.03,
+    "sofr_p99_pct": 4.08,
+    "effr_pct": 3.88,
+    "on_rrp_B": 0.35,
+    "source": "FRED, fetched 2026-11-30T18:51Z",
+    "confirmed": true
+   },
+   "2026-11-30": {
+    "rpontsyd_B": 8.216,
+    "rpontsyd_note": "Treasury collateral only; the series the tool scores",
+    "rponttld_B": 41.668,
+    "rponmbsd_B": 33.451,
+    "rponagyd_B": 0.001,
+    "sofr_pct": 4.03,
+    "iorb_pct": 3.9,
+    "sofr_minus_iorb_bp": 13,
+    "sofr_p75_pct": 4.07,
+    "sofr_p99_pct": 4.1,
+    "effr_pct": 3.89,
+    "on_rrp_B": 0.242,
+    "sofr_volume_B": 3445.0,
+    "source": "FRED, fetched 2026-12-10T16:39Z",
+    "confirmed": true
+   },
+   "2026-12-01": {
+    "rpontsyd_B": 22.354,
+    "rpontsyd_note": "Treasury collateral only; the series the tool scores",
+    "rponttld_B": 34.01,
+    "rponmbsd_B": 11.653,
+    "rponagyd_B": 0.003,
+    "sofr_pct": 4.02,
+    "iorb_pct": 3.9,
+    "sofr_minus_iorb_bp": 12,
+    "sofr_p75_pct": 4.07,
+    "sofr_p99_pct": 4.09,
+    "effr_pct": 3.89,
+    "on_rrp_B": 0.57,
+    "sofr_volume_B": 3332.0,
+    "source": "FRED, fetched 2026-12-10T16:39Z",
+    "confirmed": true
+   },
+   "forecasts_not_data": "Au79 Macro Research Substack notes (2026-11-28 and 2026-11-30; secondary, WebSearch summaries; which note says what is partly unclear): base case 2-8B of standing repo take-up on 11-30; about 183B gross month-end coupon settlement on 11-30; SOFR fixing 3.97-4.00 with overnight repo 3.97-4.05. Pre-settlement expectations, not results. Outcome: Treasury-collateral take-up 8.216B and total 41.668B on 11-30, SOFR 4.03, above the forecast ranges.",
+   "2026-12-02": {
+    "rpontsyd_B": 2.501,
+    "rpontsyd_note": "Treasury collateral only; the series the tool scores",
+    "rponttld_B": 2.604,
+    "rponmbsd_B": 0.102,
+    "rponagyd_B": 0.001,
+    "sofr_pct": 3.99,
+    "iorb_pct": 3.9,
+    "sofr_minus_iorb_bp": 9,
+    "sofr_p75_pct": 4.05,
+    "sofr_p99_pct": 4.07,
+    "effr_pct": 3.89,
+    "on_rrp_B": 0.876,
+    "sofr_volume_B": 3310.0,
+    "source": "FRED, fetched 2026-12-10T16:39Z",
+    "confirmed": true
+   },
+   "after_turn": "2026-12-03: RPONTSYD 0.003B (total 1.010B, MBS 1.005B), SOFR +3bp; 2026-12-04 through 2026-12-09: RPONTSYD 0.001-0.104B, SOFR +1bp each day, SOFR99 3.98-3.99. Treasury-collateral take-up was at or below 5B from 12-02 on. SOFR-IORB exceeded 10bp on 11-30 and 12-01, both inside the window (FRED, fetched 2026-12-10T16:39Z)"
+  }
+ },
+ "intermeeting_actions_2026_10_29_to_2026_11_30": {
+  "value": "none found",
+  "confirmed": false,
+  "basis": "FRED DFEDTARL/DFEDTARU 3.75/4.00 and IORB 3.90 through 2026-11-30 (administered-rate rows), SRFTSYD 4.00 and RRPONTSYAWARD 3.75 through 2026-11-27, DPCREDIT 4.00 through 2026-11-26 (run1130 facts_check, fetched 2026-11-30T18:50-18:54Z); WebSearch 2026-11-30 found no intermeeting FOMC action, emergency statement or facility change, including around the 2026-11-27 standing repo take-up. Rates unchanged is FRED-confirmed; absence of a statement is not primary-confirmed."
+ },
+ "asof_note": "Official as-of is the 2026-12-09 close (Wednesday, a regular session; the FOMC decision was announced at 13:00 CT that day, before the close; the new administered rates take effect 2026-12-10). Retrieval ran during the open 2026-12-10 session (FRED 16:39-16:42Z, WebSearch about 16:40-16:58Z): no 2026-12-10 market or operation value is used here. The only 2026-12-10 row cited is FRED's administered IORB (4.15, posted 2026-12-09 15:31 CT) as evidence of the decision; the tool pairs SOFR and IORB on the same date, so the latest matched pair is 2026-12-09 (SOFR 3.91 vs IORB 3.90, +1bp) until the 2026-12-10 SOFR publishes about 07:00 CT on 2026-12-11. SOFR, repo and ON RRP rows dated 2026-12-09 were published by the morning of 2026-12-10 and are in scope. Any 2026-12-10 SOFR, repo, ON RRP, credit or VIX value is PROVISIONAL and must not feed an official score.",
+ "december_2026_fomc_dates": {
+  "meeting": "2026-12-08 to 2026-12-09",
+  "decision": "2026-12-09 14:00 ET (13:00 CT), with a Summary of Economic Projections; press conference 14:30 ET",
+  "verified_two_sources": true,
+  "primary_confirmed": false,
+  "note": "federalreserve.gov is policy-blocked, so the Board calendar is seen only through WebSearch snippets; independent listings agree on 2026-12-08/09. Not 2026-12-12, a Saturday. The decision precedes the next Desk schedule (about 2026-12-11); a balance-sheet change on 2026-12-09 would supersede the current schedule immediately (spec asof_selection_rule.policy_data). Key deliberately not prefixed 'fomc_' so the tool's policy line and confidence check are unchanged. 2026-12-10: the decision came as scheduled; the implementation note set no purchase amount, so the Desk schedule through 2026-12-11 stands until the next one.",
+  "sources": [
+   {
+    "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+    "date": "accessed 2026-11-30",
+    "fact": "December 8-9, marked with the SEP asterisk",
+    "type": "secondary (policy-blocked host; WebSearch snippet only, not fetched)"
+   },
+   {
+    "url": "https://www.federalreserve.gov/newsevents/2026-december.htm",
+    "date": "accessed 2026-11-30",
+    "fact": "press conference listed on December 9",
+    "type": "secondary (policy-blocked host; WebSearch snippet only, not fetched)"
+   },
+   {
+    "url": "https://www.mnimarkets.com/events/104452-X",
+    "date": "accessed 2026-11-30",
+    "fact": "2026 Dec 08 - 09; rate decision Dec 09 7:00 pm (time zone not stated in the summary; consistent with 19:00 GMT = 14:00 ET)",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "https://fedratecalc.com/fomc-meeting-schedule/december-2026/",
+    "date": "accessed 2026-11-30",
+    "fact": "December 8-9, 2026",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "https://www.regardsofwallstreet.com/news/december-2026-fed-meeting-dates-hike-odds",
+    "date": "accessed 2026-11-30",
+    "fact": "decision Wednesday 2026-12-09 2:00 PM ET; press conference 2:30 PM ET",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "supervisor/runs/2026-11-24/packets.md",
+    "date": "2026-11-24",
+    "fact": "Macro packet: 2026-12-09 14:00 ET FOMC decision with SEP (meeting 2026-12-08/09)",
+    "type": "prior run record"
+   },
+   {
+    "url": "https://www.advisorperspectives.com/dshort/updates/2026/12/09/feds-interest-rate-decision-december-9-2026",
+    "date": "2026-12-09",
+    "fact": "Fed's interest rate decision: December 9, 2026",
+    "type": "secondary (WebSearch result summary)"
+   }
+  ],
+  "held": "yes: meeting held 2026-12-08/09; decision announced 2026-12-09 14:00 ET as scheduled (secondary; see fomc_2026_12_09)"
+ },
+ "discount_window_context": {
+  "value": "Primary credit rate 4.00% through 2026-12-08 (FRED DPCREDIT; no 2026-12-09 row at retrieval); the 2026-12-09 implementation note raises it 25bp to 4.25% effective 2026-12-10 (unanimous Board vote; note snippet via WebSearch, host blocked; StockTitan, Trend and Ticker and Blockchain Reporter agree; not yet on FRED). Primary credit outstanding (H.4.1 WLCFLPCL) 9.125B on 2026-12-02 (1w +0.239B, +2.7%, from 8.886B; 4w -0.094B), far below the spec's 25B trigger. No discount-window program or terms change found besides the rate (WebSearch 2026-12-10).",
+  "confirmed": false,
+  "basis": "FRED values are primary; the 4.25% rate and the absence of a program change are not primary-confirmed.",
+  "sources": [
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DPCREDIT",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WLCFLPCL",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)"
+   },
+   {
+    "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a1.htm",
+    "date": "2026-12-09",
+    "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)"
+   },
+   {
+    "url": "https://www.stocktitan.net/articles/fed-rate-decision-december-9-2026",
+    "date": "2026-12-09 (inferred)",
+    "type": "secondary (WebSearch result summary)"
+   }
+  ]
+ },
+ "swap_lines_context": {
+  "value": "Central bank liquidity swaps (H.4.1 SWPT) 0.118B on 2026-12-02 (1w -0.027B from 0.145B; 4w -0.051B), far below the spec's 5B trigger. No report of unusual foreign central bank dollar-operation demand found (WebSearch 2026-12-10).",
+  "confirmed": false,
+  "basis": "FRED value is primary; absence of unusual demand is not primary-confirmed.",
+  "sources": [
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SWPT",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)"
+   }
+  ]
+ },
+ "tga_context": {
+  "value": "FRED H.4.1: TGA week average (WTREGEN) 962.7B for the week ending 2026-12-02 (1w +60.7B from 902.0B; 4w +5.5B); Wednesday level (WDTGAL) 944.7B on 2026-12-02 (1w +21.1B from 923.6B). Daily Treasury Statement closing balances (IndexBox articles citing FiscalData DTS; secondary; their 2026-12-02 figure, 944,665M, matches FRED WDTGAL exactly): 888.1B (12-03), 871.7B (12-04), 885.7B (12-07), 860.6B (12-08), about 84B below 2026-12-02; a TGA decline adds reserves, all else equal. Treasury's November 2026 refunding (secondary, carried from 2026-11-30) assumed an 850B end-December balance. Next swing: the 2026-12-15 corporate tax date with a mid-month coupon settlement (one commentary cites about 119B on 12-15; secondary), inside the tool's tax-date window (12-15 and 12-16). A lapse from 2026-12-12 would tend to lift the TGA (see federal_funding_deadline_2026_12_11). The DTS itself was not fetched (home.treasury.gov refused by the proxy on 2026-11-24; fiscaldata.treasury.gov not tried).",
+  "confirmed": false,
+  "basis": "FRED values are primary; the DTS readings, refunding assumption and settlement size are secondary.",
+  "sources": [
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WTREGEN",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=WDTGAL",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)"
+   },
+   {
+    "url": "https://www.indexbox.io/blog/treasury-general-account-balance-rises-to-944665-on-december-2-2026/",
+    "date": "2026-12-02",
+    "type": "secondary (WebSearch result summary) citing the FiscalData DTS"
+   },
+   {
+    "url": "https://www.indexbox.io/blog/us-treasury-general-account-falls-to-888126-as-daily-outflows-exceed-deposits/",
+    "date": "2026-12-03",
+    "type": "secondary (WebSearch result summary) citing the FiscalData DTS"
+   },
+   {
+    "url": "https://www.indexbox.io/blog/us-treasury-general-account-daily-statement-balance-falls-16414-as-withdrawals-outpace-deposits/",
+    "date": "2026-12-04",
+    "type": "secondary (WebSearch result summary) citing the FiscalData DTS"
+   },
+   {
+    "url": "https://www.indexbox.io/blog/treasury-cash-balance-rises-to-885747-on-december-7-as-tax-withholding-leads-deposits/",
+    "date": "2026-12-07",
+    "type": "secondary (WebSearch result summary) citing the FiscalData DTS"
+   },
+   {
+    "url": "https://www.indexbox.io/blog/us-treasury-general-account-falls-25146-to-860601-on-december-8-2026/",
+    "date": "2026-12-08",
+    "type": "secondary (WebSearch result summary) citing the FiscalData DTS"
+   },
+   {
+    "url": "https://www.einnews.com/pr_news/954528240/quarterly-refunding-statement-of-assistant-secretary-for-financial-markets-hunter-mcmaster",
+    "date": "November 2026 refunding (exact date not in the summary; borrowing estimate 2026-11-02 per the summary)",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "https://martyau79.substack.com/p/05dec2026-traditional-markets-and",
+    "date": "2026-12-05",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "reserves about 2.91T; 2026-12-15 tax date plus about 119B coupon settlement"
+   }
+  ]
+ },
+ "funding_stress_reports_2026_11_24_to_2026_11_30": {
+  "value": "No report of Treasury-market dysfunction or a disorderly funding squeeze found. Month-end firming only: SOFR rose from +4bp (11-24) to +8bp (11-27) over IORB, the SOFR 99th percentile reached 4.08 on 11-27 (above the 4.00% standing repo rate), and standing repo take-up was 23.15B on 11-27, the penultimate business day (secondary attribution: auction settlements and month-end reporting). Auctions orderly: dealers took 8.6% of the 2026-11-25 7-year note auction, the least since July 2025 (TheStreet, secondary); headline 'Treasury Yields Slide as Tech Rout Fuels Safe-Haven Bid' (roic.ai, 2026-11-25, title only). The weak 10-/30-year auctions reported 2026-11-14 (Wolf Street) predate this window.",
+  "confirmed": false,
+  "sources": [
+   {
+    "url": "https://pro.thestreet.com/stock-market-today/2026-11-25",
+    "date": "2026-11-25",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "https://www.roic.ai/news/treasury-yields-slide-as-tech-rout-fuels-safe-haven-bid-11-25-2026",
+    "date": "2026-11-25",
+    "type": "secondary (WebSearch result title only)"
+   },
+   {
+    "url": "https://wolfstreet.com/2026/11/14/treasury-yields-snap-back-on-ugly-inflation-rough-10-year-30-year-treasury-auctions-bond-bloodbath-returns/",
+    "date": "2026-11-14",
+    "type": "secondary (WebSearch result summary); context only"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR99",
+    "date": "2026-11-30",
+    "type": "primary (FRED)"
+   }
+  ]
+ },
+ "fomc_2026_12_09": {
+  "confirmed": false,
+  "implementation_note_found": true,
+  "decision_announced": "2026-12-09 14:00 ET (13:00 CT), before the 2026-12-09 close",
+  "effective": "2026-12-10",
+  "target_range_pct": [
+   4.0,
+   4.25
+  ],
+  "target_range_change_bp": 25,
+  "vote": "12-0 (secondary)",
+  "iorb_pct": 4.15,
+  "iorb_effective": "2026-12-10",
+  "iorb_fred_confirmed": true,
+  "standing_repo_rate_pct": 4.25,
+  "on_rrp_rate_pct": 4.0,
+  "on_rrp_per_counterparty_limit_B": 160,
+  "primary_credit_rate_pct": 4.25,
+  "primary_credit_effective": "2026-12-10",
+  "balance_sheet_directive": "Effective 2026-12-10 the FOMC directs the Desk to: when appropriate, increase SOMA holdings through purchases of Treasury bills (and, if needed, other Treasury securities with remaining maturities of 3 years or less) to maintain an ample level of reserves; roll over at auction all principal payments from Treasury holdings; reinvest all principal payments from agency holdings into Treasury bills. No purchase amount is set; the same 'when appropriate' wording appears in the 2026-09-16 note (NY Fed speech 2026-09-22) and a third-party summary says the wording barely changed from October (secondary)",
+  "balance_sheet_or_standing_repo_change": "none found beyond the 25bp shift in administered rates: no runoff/QT, no purchase amount, no standing-repo access, counterparty or format change; ON RRP per-counterparty limit unchanged at 160B",
+  "fred_corroboration": "FRED IORB 4.15 for 2026-12-10 (3.90 through 2026-12-09; series page 'Updated: Dec 9, 2026 3:31 PM CST'). At retrieval (2026-12-10T16:39Z) SRFTSYD 4.00 and RRPONTSYAWARD 3.75 ended 2026-12-09, DFEDTARL/DFEDTARU 3.75/4.00 ended 2026-12-09 and DPCREDIT 4.00 ended 2026-12-08: the post-hike rows had not yet posted, so the 4.25/4.00/4.25 settings rest on the note snippets and secondary reports",
+  "key_note": "Added 2026-12-10. The tool prints every fomc_* dict in the NOTES policy line; its confidence test reads only fomc_2026_10_28.confirmed, and with schedule_confirmed_primary false the -5 applies either way, so this key changes NOTES text only (no score or confidence effect)",
+  "status": "Implementation note issued 2026-12-09 (federalreserve.gov monetary20261209a1; WebSearch snippets only, host blocked): target range raised 25bp to 4.00-4.25% (12-0, secondary), effective 2026-12-10: IORB 4.15%, standing overnight repo minimum bid 4.25%, ON RRP 4.00% with the 160B per-counterparty limit unchanged, primary credit 4.25%. FRED confirms IORB 4.15 for 2026-12-10; SRFTSYD, RRPONTSYAWARD, DPCREDIT and DFEDTARL/U had not posted post-hike rows at retrieval. Balance-sheet directive unchanged in substance: when appropriate, buy Treasury bills (and if needed Treasuries of 3 years or less) to keep reserves ample; roll over Treasury principal at auction; reinvest agency principal into bills; no purchase amount, no runoff, no standing-repo access change found",
+  "sources": [
+   {
+    "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a1.htm",
+    "date": "2026-12-09",
+    "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)",
+    "fact": "Implementation Note issued December 9, 2026: IORB 4.15% effective 2026-12-10; standing overnight repo 4.25%; ON RRP 4.0% with a 160B per-counterparty daily limit; primary credit raised 1/4 point to 4.25% (unanimous Board vote)"
+   },
+   {
+    "url": "https://www.federalreserve.gov/monetarypolicy/files/monetary20261209a1.pdf",
+    "date": "2026-12-09",
+    "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)",
+    "fact": "Statement PDF with the Desk directive: 'Effective December 10, 2026, the Federal Open Market Committee directs the Desk to: When appropriate, increase the System Open Market Account holdings of securities through purchases of Treasury bills ... Roll over at auction all principal payments ... Reinvest all principal payments from the Federal Reserve's holdings of agency securities into Treasury bills'"
+   },
+   {
+    "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+    "date": "2026-12-09",
+    "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)",
+    "fact": "FOMC statement page (surfaced by search; not fetched)"
+   },
+   {
+    "url": "https://www.federalreserve.gov/monetarypolicy/reserve-balances.htm",
+    "date": "accessed 2026-12-10",
+    "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)",
+    "fact": "Board IORB page lists 4.15% effective 12/10/2026"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=IORB",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)",
+    "fact": "IORB 3.90 through 2026-12-09, 4.15 on 2026-12-10"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SRFTSYD",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)",
+    "fact": "standing repo rate 4.00 through 2026-12-09; no post-hike row yet"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=RRPONTSYAWARD",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)",
+    "fact": "ON RRP award rate 3.75 through 2026-12-09; no post-hike row yet"
+   },
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DPCREDIT",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)",
+    "fact": "primary credit rate 4.00 through 2026-12-08 (latest row)"
+   },
+   {
+    "url": "https://trendandticker.com/news/markets/capital-markets/2026-12-09/fed-raises-rates-to-4-25-percent-unanimous-vote",
+    "date": "2026-12-09",
+    "type": "secondary (WebSearch result summary); WebFetch failed ENOTFOUND",
+    "fact": "range 4.00-4.25%, vote 12-0; primary credit 4.25% effective 2026-12-10"
+   },
+   {
+    "url": "https://www.stocktitan.net/articles/fed-rate-decision-december-9-2026",
+    "date": "2026-12-09 (inferred)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Board approved the primary credit increase to 4.25%"
+   },
+   {
+    "url": "https://blockchainreporter.net/bitcoin-fed-day-rally-gave-back/",
+    "date": "2026-12-09 (inferred)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "primary credit 4.25% effective 2026-12-10"
+   },
+   {
+    "url": "https://political.org/2026/12/10/fed-unanimously-raises-rates-to-4-00-4-25-signals-more-hikes-in-2027-as-treasury-yields-pull-back/",
+    "date": "2026-12-10",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Fed unanimously raises rates to 4.00-4.25%"
+   },
+   {
+    "url": "https://www.zerohedge.com/markets/fomc-43",
+    "date": "2026-12-09 (inferred)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Fed unanimously hikes 25bp as expected"
+   },
+   {
+    "url": "https://fattail.ai/fomc-december-2026-rate-decision/",
+    "date": "2026-12-09 (inferred)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "+25bp, 12-0 vote"
+   },
+   {
+    "url": "https://www.newyorkfed.org/newsevents/speeches/2026/per260922",
+    "date": "2026-09-22",
+    "type": "secondary (policy-blocked host; seen only through WebSearch, not fetched)",
+    "fact": "quotes the 2026-09-16 directive's 'When appropriate, increase ... purchases of Treasury bills and, if needed, other Treasury securities with remaining maturities of 3 years or less to maintain an ample level of reserves'; says the Desk recently paused RMP"
+   }
+  ]
+ },
+ "intermeeting_actions_2026_11_30_to_2026_12_08": {
+  "value": "none found",
+  "confirmed": false,
+  "basis": "FRED IORB 3.90, DFEDTARL/DFEDTARU 3.75/4.00, SRFTSYD 4.00 and RRPONTSYAWARD 3.75 through 2026-12-09, DPCREDIT 4.00 through 2026-12-08 (fetched 2026-12-10T16:39Z); WebSearch 2026-12-10 found no intermeeting FOMC action, emergency statement or facility change, including around the month-end take-up. The next policy action was the scheduled 2026-12-09 decision (fomc_2026_12_09). Rates unchanged is FRED-confirmed; absence of a statement is not primary-confirmed."
+ },
+ "funding_stress_reports_2026_11_30_to_2026_12_10": {
+  "value": "Month-end strain, then normalization; no report of Treasury-market dysfunction or a disorderly funding squeeze found. SOFR peaked at +13bp over IORB on 11-30 and +12bp on 12-01 (above 10bp on two consecutive business days, both inside the month-end window), +9bp on 12-02, then +3bp (12-03) and +1bp from 12-04 through 12-09; standing repo totals 41.668B (11-30) and 34.010B (12-01), test-size from 12-04. Reuters (Kitco 2026-11-30): ING's Garvey cautioned against reading the take-up as a sustained problem; a Curvature Securities strategist said the pressure was heavier than expected; repo rates were expected to ease below 4% with year-end pressure ahead. IBS Intelligence: reserves about 2.91T on 2026-12-02, funding markets kept operating and the Fed kept control of its policy rate. Commentary (Au79 2026-12-05) flags the 2026-12-15 tax date plus coupon settlement and the year-end as the next pressure points, with RMP at zero and ON RRP near zero; pre-meeting reports (wisevoter 2026-12-09, ZeroHedge preview 2026-12-09) expected bill purchases to restart (forecasts, not data). No funding-market report dated 2026-12-10 is used (PROVISIONAL).",
+  "confirmed": false,
+  "sources": [
+   {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SOFR99",
+    "date": "2026-12-10 (fetched 16:39-16:42Z)",
+    "type": "primary (FRED)"
+   },
+   {
+    "url": "https://www.kitco.com/news/off-the-wire/2026-11-30/us-banks-tap-fed-repo-facility-65-billion-month-end-funding-pressure",
+    "date": "2026-11-30",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "https://ibsintelligence.com/ibsi-news/us-liquidity-risks-could-reshape-lending-and-financial-services/",
+    "date": "2026-12 (undated in summary)",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "https://martyau79.substack.com/p/05dec2026-traditional-markets-and",
+    "date": "2026-12-05",
+    "type": "secondary (WebSearch result summary)"
+   },
+   {
+    "url": "https://wisevoter.com/world/us/2026/12/09/fed-treasury-bill-purchases-tax-deadline",
+    "date": "2026-12-09",
+    "type": "secondary (WebSearch result summary); forecast"
+   },
+   {
+    "url": "https://www.zerohedge.com/markets/watch-live-which-way-will-warsh-lean-and-will-he-raise-specter-bill-buying",
+    "date": "2026-12-09",
+    "type": "secondary (WebSearch result summary); preview, forecast"
+   }
+  ]
+ },
+ "federal_funding_deadline_2026_12_11": {
+  "value": "The FY2027 stopgap (Public Law 119-103, Continuing Appropriations and Extensions Act, 2027; signed 2026-09-02 per secondary sources) funds agencies through 23:59 ET Friday 2026-12-11; a lapse would begin 00:01 ET Saturday 2026-12-12. Status at retrieval (2026-12-10, last search 16:58Z): unresolved. The House passed a stopgap 344-74 on Wednesday 2026-12-09 (one outlet says 344-77; most agencies through 2027-03-19, with full-year legislative branch, military construction and VA funding); the Senate Republicans' broader package (H.R. 2913) failed cloture 45-50 the same day (60 needed). Majority Leader Thune said the Senate is 'considering our options' and filed cloture on the House bill on Wednesday night; reports point to a Senate vote by Friday 2026-12-11, and none was reported at retrieval. Fox News: avoiding a lapse requires the Senate to pass the House bill unchanged by the deadline. An undated Yahoo/Reuters headline says Senate debate 'will not finish until next week' after Democrats delayed the process; its date and bill are unconfirmed. No enacted stopgap found.",
+  "stopgap_passed": false,
+  "lapse_begins_if_no_action": "2026-12-12 00:01 ET",
+  "tga_implications": "Mechanism and commentary, not data; magnitude not estimated. In a lapse, tax receipts keep arriving while some discretionary outlays pause, so the TGA tends to rise and drain reserves; commentary surfaced by WebSearch (Admiral Markets / Longbridge results; which says what is unclear) says the TGA surged past 1T during the 2025-10-01..2025-11-12 lapse. A lapse from 2026-12-12 would overlap the 2026-12-15 corporate tax receipts and mid-month coupon settlement and run into the year-end turn, adding a reserve drain on top of year-end balance-sheet constraints.",
+  "data_availability_if_lapse": "Background, not re-verified this run: the Federal Reserve is not funded by appropriations, so Fed releases and Desk operations (H.4.1, H.15, SOFR, repo results) are expected to continue in a lapse, while BLS/BEA releases can stop, as in 2025 (the repo records the missing 2025-10 CPI).",
+  "confirmed": false,
+  "sources": [
+   {
+    "url": "https://www.foxnews.com/politics/gop-spending-bill-clears-house-government-barrels-toward-shutdown-before-christmas",
+    "date": "2026-12-09",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "House passed the stopgap 344-74; through 2027-03-19; White House position not formal"
+   },
+   {
+    "url": "https://www.washingtonpost.com/business/2026/12/09/house-votes-avert-shutdown-senate-still-pursuing-separate-plan/",
+    "date": "2026-12-09",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Senate effort fails after the House passes its package; Thune 'considering our options'"
+   },
+   {
+    "url": "https://www.cnbc.com/2026/12/09/house-senate-government-shutdown.html",
+    "date": "2026-12-09",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Senate GOP package failed a procedural hurdle"
+   },
+   {
+    "url": "https://www.nbcnews.com/politics/trump-administration/live-blog/trump-supreme-court-deportations-congress-shutdown-live-updates-rcna613652",
+    "date": "2026-12-09/10 (live blog; timing unclear)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Thune took a first procedural step toward the House bill"
+   },
+   {
+    "url": "https://foxnews.com/politics/reporters-notebook-congress-shutdown-nightmare-before-christmas-now-hinges-senate-vote",
+    "date": "2026-12 (undated in summary)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Senate must pass the House bill as-is before the deadline"
+   },
+   {
+    "url": "https://breakingdefense.com/2026/12/house-passes-funding-stopgap-while-senate-defers-vote-on-its-cr-version/",
+    "date": "2026-12 (undated in summary)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "House passes stopgap; Senate defers vote on its own CR version"
+   },
+   {
+    "url": "https://www.congress.gov/crs-product/R49353",
+    "date": "undated in summary",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "CRS overview of the FY2027 continuing appropriations, Division A of P.L. 119-103"
+   },
+   {
+    "url": "https://governmentshutdowntracker.com/funding-deadline/",
+    "date": "accessed 2026-12-10",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "CR expires 11:59 p.m. ET Friday 2026-12-11; lapse would begin 12:01 a.m. 2026-12-12"
+   },
+   {
+    "url": "https://admiralmarkets.com/analytics/traders-blog/us-government-funding-deadline-december-11-shutdown",
+    "date": "undated in summary",
+    "type": "secondary (WebSearch result summary); commentary",
+    "fact": "funding deadline 2026-12-11 shutdown-risk note"
+   },
+   {
+    "url": "https://longbridge.com/en/topics/45102999",
+    "date": "undated in summary (about four weeks before the deadline)",
+    "type": "secondary (WebSearch result summary); commentary",
+    "fact": "shutdown-risk note"
+   },
+   {
+    "url": "https://thehill.com/homenews/senate/6271842-senate-set-vote-shutdown/",
+    "date": "2026-12-09/10 (undated in summary)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Thune prepares to vote on the House-passed stopgap"
+   },
+   {
+    "url": "https://tilt.now/news/story/2026-12-09-senate-defeats-funding-megabill-procedural-vote-45-50-brrr8awf2fro2hn74dz4i5jug",
+    "date": "2026-12-09",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Senate defeats the funding megabill procedural vote 45-50, leaving the House stopgap"
+   },
+   {
+    "url": "https://www.archyde.com/house-passes-stopgap-funding-bill-344-74-senate-cloture-vote-fails-45-50-on-sweeping-package-with-iran-limits/",
+    "date": "2026-12-09/10 (undated in summary)",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "House 344-74; Senate cloture fails 45-50 on H.R. 2913"
+   },
+   {
+    "url": "https://thebostonreport.com/2026/12/10/government-shutdown-update-senate-house-stopgap",
+    "date": "2026-12-10",
+    "type": "secondary (WebSearch result summary)",
+    "fact": "Senate turns to the House stopgap"
+   },
+   {
+    "url": "https://news.yahoo.com/u-senate-advances-stopgap-funding-183905677.html",
+    "date": "undated in summary",
+    "type": "secondary (WebSearch result summary); unconfirmed relevance",
+    "fact": "headline: debate on U.S. funding bill will not finish until next week after Democrats delay Senate process"
+   }
+  ]
+ },
+ "upcoming_liquidity_calendar": {
+  "2026-12-10": "H.4.1 for the week ending 2026-12-09 at 15:30 CT (FRED calendar rid=20)",
+  "2026-12-11": "Desk monthly schedule expected (ninth business day of December); first post-hike SOFR (for 2026-12-10) about 07:00 CT; funding stopgap expires 23:59 ET",
+  "2026-12-12": "lapse in appropriations begins 00:01 ET unless funding is enacted",
+  "2026-12-15": "corporate tax date and mid-month coupon settlement; with 2026-12-16 it is in the tool's tax-date calendar window",
+  "year_end_turn": "2026-12-30, 2026-12-31, 2027-01-04, 2027-01-05 (last two and first two business days; 2026-12-25 and 2027-01-01 are holidays)"
+ }
+}
