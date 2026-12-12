@@ -99,6 +99,7 @@ SOURCES = {
     "DGS10.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10",
     "DFII10.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10",
     "T10YIE.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=T10YIE",
+    "SP500.csv": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500",  # Shiller route close
 }
 TABLES = {"cape": "cape_by_year.html", "pe": "pe_by_year.html", "ps": "ps_by_year.html",
           "ey": "ey_by_year.html", "dy": "dy_by_year.html", "t10": "tsy10_by_year.html"}
@@ -138,6 +139,54 @@ VALIDATION = {
 }
 COMPONENT_TOL = 1.5
 
+# --------------------------------------------------------------------------------------
+# Shiller route (spec data_pipeline.shiller_route; plan supervisor/plans/2026-12-12-valuation-
+# shiller.md, build approved by Jason 2026-12-12; the switch is official only after Jason
+# approves the side-by-side).
+# --------------------------------------------------------------------------------------
+SHILLER_LANDING = "https://shillerdata.com/"
+SHILLER_FILE = "ie_data.xls"
+SHILLER_SHEET = "Data"
+CAPE_START_YEAR = 1872      # Multpl continuity: 1872-1880 are partial-window CAPE rows
+CAPE_START_YEAR_ALT = 1881  # Shiller's own CAPE column starts 1881.01 (disclosed alternative)
+PE_START_YEAR = 1871
+E10_MONTHS = 120
+# Price/sales: Shiller has no sales. Multpl's last nominal TTM sales/share (Sep 2025) and the
+# known shape of its Dec-31 history (supervisor/runs/2026-11-20/valuation_facts.json:232).
+PS_FROZEN = {
+    "sales_per_share": 2042.16, "sales_end": dt.date(2025, 9, 30),
+    "n_hist": 26, "hist_max": 3.35, "hist_max_date": dt.date(2025, 12, 31),
+    "first_year": 2000, "last_year": 2025, "valid_for_year": 2026,
+    "source": "Multpl nominal TTM sales/share 2,042.16 (Sep 2025), "
+              "supervisor/runs/2026-11-20/valuation_facts.json; Dec-31 history 2000-2025 max 3.35 (Dec 2025)",
+}
+# Exact-count regression case: the 2026-11-19 official (supervisor/runs/2026-11-20/packets.md).
+K_1119 = 7175.83 / 7225.31
+REGRESSION_1119 = {
+    "asof": "2026-11-19",
+    "current": {"cape": 37.86 * K_1119, "pe": 24.46 * K_1119, "ps": 3.54 * K_1119,
+                "ey": 4.09 / K_1119, "ust10y": 5.07},
+    "forecasts": [
+        {"provider": "Research Affiliates", "basis": "nominal", "low": 3.3, "high": 3.3,
+         "publication_date": "2026-08-17", "model_date": "2026-07-31"},
+        {"provider": "Vanguard", "basis": "nominal", "low": 4.8, "high": 6.8,
+         "publication_date": "2026-10-21", "model_date": "2026-09-30"},
+        {"provider": "Schwab", "basis": "nominal", "low": 5.9, "high": 5.9,
+         "publication_date": "2026-01-02", "model_date": "2025-10-31"},
+    ],
+    "counts": {"cape": (153, 155), "trailing_pe": (143, 156), "price_to_sales": (27, 27),
+               "erp_tightness": (22, 27)},
+    "unrounded": 85.3541069295, "score": 85,
+}
+# Anchor rows recorded in committed Multpl-based packets (plan, reconciliation target 3).
+# (year or None if unrecorded, value). Differences are reported, not forced.
+ANCHOR_ROWS = {
+    "cape": [(None, 37.14), (1999, 40.57), (2000, 43.77)],
+    "pe": [(1998, 24.29), (2020, 24.88), (None, 25.01), (None, 25.37), (None, 25.93), (None, 27.55)],
+    "ey": [(2003, 3.18), (2025, 3.55), (2009, 1.41)],
+    "erp": [(2003, 0.868571), (2025, 1.079048), (2009, 1.1075), (2001, 1.54)],
+}
+
 
 # --------------------------------------------------------------------------------------
 # Fetch
@@ -170,6 +219,57 @@ def fetch(dirpath):
         json.dump({"retrieved_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
                    "sources": SOURCES}, fh, indent=1)
     return ok
+
+
+def _get_meta(url):
+    """(bytes, final_url, last_modified) over HTTPS only."""
+    if not url.startswith("https://"):
+        raise ValueError(f"refusing non-HTTPS URL {url}")
+    req = urllib.request.Request(url, headers={"User-Agent": UA_BROWSER, "Accept": "*/*"})
+    try:
+        resp = urllib.request.urlopen(req, context=ssl.create_default_context(), timeout=120)
+    except ssl.SSLError:
+        resp = urllib.request.urlopen(
+            req, context=ssl.create_default_context(cafile="/root/.ccr/ca-bundle.crt"), timeout=120)
+    with resp:
+        final = resp.geturl()
+        if not final.startswith("https://"):
+            raise ValueError(f"redirected to non-HTTPS {final}")
+        return resp.read(), final, resp.headers.get("Last-Modified")
+
+
+def find_shiller_link(landing_html):
+    """The single link to the file named exactly ie_data.xls (never old_ie_data.xls)."""
+    links = set()
+    for m in re.finditer(r'(?:https:)?//img1\.wsimg\.com/[^"\'\s<>]+', landing_html):
+        u = html.unescape(m.group(0))
+        path = urllib.parse.urlparse(u if u.startswith("https:") else "https:" + u).path
+        if path.rsplit("/", 1)[-1] == SHILLER_FILE:
+            links.add(u if u.startswith("https:") else "https:" + u)
+    if len(links) != 1:
+        raise ValueError(f"expected exactly one link to {SHILLER_FILE}, found {sorted(links)}")
+    return links.pop()
+
+
+def fetch_shiller(dirpath):
+    """Download Shiller's ie_data.xls into a NEW empty directory and record its provenance."""
+    import hashlib
+    if os.path.exists(dirpath) and os.listdir(dirpath):
+        raise SystemExit(f"{dirpath} is not empty; downloads go into a new empty directory")
+    os.makedirs(dirpath, exist_ok=True)
+    page, _f, _lm = _get_meta(SHILLER_LANDING)
+    url = find_shiller_link(page.decode("utf-8", "replace"))
+    raw, final, lm = _get_meta(url)
+    path = os.path.join(dirpath, SHILLER_FILE)
+    with open(path, "wb") as fh:
+        fh.write(raw)
+    meta = {"landing": SHILLER_LANDING, "url": url, "final_url": final, "last_modified": lm,
+            "size": len(raw), "sha256": hashlib.sha256(raw).hexdigest(),
+            "retrieved_utc": dt.datetime.now(dt.timezone.utc).isoformat()}
+    with open(os.path.join(dirpath, "shiller_fetch.json"), "w") as fh:
+        json.dump(meta, fh, indent=1)
+    print(json.dumps(meta, indent=1))
+    return True
 
 
 # --------------------------------------------------------------------------------------
@@ -462,6 +562,9 @@ def score_components(hist, cur, forecasts, asof):
     """Component risks from annual histories + one current observation per metric."""
     comp = {}
     for key, hk in (("cape", "cape"), ("trailing_pe", "pe"), ("price_to_sales", "ps")):
+        if isinstance(hist[hk], dict):  # Shiller route: P/S history known only as a bound
+            comp[key] = ps_bound_component(hist[hk], cur[hk])
+            continue
         pct, cnt, n = inclusive_percentile([v for _, v in hist[hk]], cur[hk])
         comp[key] = {"value": cur[hk], "percentile": pct, "risk": pct, "count": cnt, "N": n,
                      "first_year": hist[hk][0][0].year, "last_hist_year": hist[hk][-1][0].year}
@@ -481,6 +584,184 @@ def load_histories(cache, current_year, conv_b=False):
     hist = {k: annual_history(rows[k], current_year, conv_b) for k in ("cape", "pe", "ps", "ey", "dy")}
     hist["erp"], mism = erp_history(rows["ey"], dgs10, current_year, rows["t10"], conv_b)
     return rows, hist, dgs10, mism
+
+
+# --------------------------------------------------------------------------------------
+# Shiller route: load, annual history, current values
+# --------------------------------------------------------------------------------------
+def round2(x):
+    """Round half up to 2 decimals, as Multpl's tables display (decimal-safe on the repr)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    return float(Decimal(repr(x)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def shiller_date(x):
+    """Shiller's YYYY.MM float (October is YYYY.1) -> (year, month)."""
+    y = int(x)
+    m = int(round((x - y) * 100))
+    if not 1 <= m <= 12 or abs((x - y) * 100 - m) > 1e-6:
+        raise ValueError(f"malformed Shiller date {x!r}")
+    return y, m
+
+
+def load_shiller(path):
+    """Monthly rows of Shiller's ie_data.xls Data sheet, with strict structural checks."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import xls_biff8
+    cells = xls_biff8.read_sheet(path, SHILLER_SHEET)
+    rows = sorted({r for r, _c in cells})
+    lab = lambda r, c: (cells.get((r, c)).strip() if isinstance(cells.get((r, c)), str) else None)
+    hdr = [r for r in rows if lab(r, 0) == "Date" and lab(r, 1) == "P" and lab(r, 2) == "D"
+           and lab(r, 3) == "E" and lab(r, 4) == "CPI"]
+    if len(hdr) != 1:
+        raise ValueError(f"Shiller header row (Date, P, D, E, CPI) found {len(hdr)} times")
+    h = hdr[0]
+    ncol = 1 + max(c for _r, c in cells)
+
+    def col(want_above, want):
+        hits = [c for c in range(ncol) if lab(h, c) == want and (want_above is None or lab(h - 1, c) == want_above)]
+        if len(hits) != 1:
+            raise ValueError(f"Shiller column {want_above!r}/{want!r} found {len(hits)} times")
+        return hits[0]
+    cols = {"P": 1, "D": 2, "E": 3, "CPI": 4, "real_price": col("Real", "Price"),
+            "real_earnings": col("Real", "Earnings"), "cape": col(None, "CAPE")}
+    months, notes = [], []
+    for r in rows:
+        if r <= h:
+            continue
+        d = cells.get((r, 0))
+        if not isinstance(d, float):
+            notes.extend(v.strip() for (rr, _c), v in sorted(cells.items()) if rr == r and isinstance(v, str))
+            continue
+        if notes:
+            raise ValueError("Shiller data rows resume after a footnote row")
+        y, m = shiller_date(d)
+        num = lambda k: (cells.get((r, cols[k])) if isinstance(cells.get((r, cols[k])), float) else None)
+        months.append({"y": y, "m": m, "P": num("P"), "D": num("D"), "E": num("E"), "CPI": num("CPI"),
+                       "real_price": num("real_price"), "real_earnings": num("real_earnings"),
+                       "cape": num("cape"), "row": r})
+    if not months or (months[0]["y"], months[0]["m"]) != (1871, 1):
+        raise ValueError("Shiller monthly rows do not start at 1871.01")
+    for a, b in zip(months, months[1:]):
+        if (b["y"] * 12 + b["m"]) - (a["y"] * 12 + a["m"]) != 1:
+            raise ValueError(f"Shiller months not consecutive at {a['y']}.{a['m']:02d} -> {b['y']}.{b['m']:02d}")
+    years = {}
+    for x in months:
+        years[x["y"]] = years.get(x["y"], 0) + 1
+    for y, n in years.items():
+        if y != months[-1]["y"] and n != 12:
+            raise ValueError(f"Shiller year {y} has {n} months")
+    if any(x["P"] is None or x["CPI"] is None for x in months):
+        raise ValueError("Shiller P or CPI blank inside the monthly range")
+    # E/D may only be blank at the tail (the 2-3 month earnings lag); never in the middle.
+    for key in ("E", "D"):
+        have = [i for i, x in enumerate(months) if x[key] is not None]
+        if have != list(range(len(have))):
+            raise ValueError(f"Shiller {key} has interior blanks")
+    # Re-derive Shiller's own real earnings and CAPE: pins the conventions used below.
+    cpi_ref = months[-1]["CPI"]
+    for i, x in enumerate(months):
+        if x["E"] is not None:
+            re_ = x["E"] * cpi_ref / x["CPI"]
+            if abs(re_ - x["real_earnings"]) > 1e-9 * max(1.0, abs(re_)):
+                raise ValueError(f"real earnings convention changed at {x['y']}.{x['m']:02d}")
+        if x["cape"] is not None:
+            w = [months[j]["real_earnings"] for j in range(i - E10_MONTHS, i) if j >= 0 and months[j]["real_earnings"] is not None]
+            if i < E10_MONTHS or abs(x["real_price"] / (sum(w) / len(w)) - x["cape"]) > 1e-9 * x["cape"]:
+                raise ValueError(f"CAPE convention changed at {x['y']}.{x['m']:02d}")
+    return {"months": months, "notes": notes, "header_row": h, "columns": cols,
+            "cpi_ref_month": (months[-1]["y"], months[-1]["m"]), "cpi_ref": cpi_ref,
+            "first_cape": next((x["y"], x["m"]) for x in months if x["cape"] is not None)}
+
+
+def _jan(sh, y):
+    hits = [i for i, x in enumerate(sh["months"]) if x["y"] == y and x["m"] == 1]
+    if len(hits) != 1:
+        raise ValueError(f"no January {y} row in Shiller's data")
+    return hits[0]
+
+
+def shiller_cape_at(sh, i):
+    """Shiller's CAPE for month i; before 1881 the partial window of available months since 1871.01."""
+    x = sh["months"][i]
+    if x["cape"] is not None:
+        return x["cape"], E10_MONTHS
+    w = [sh["months"][j]["real_earnings"] for j in range(max(0, i - E10_MONTHS), i)
+         if sh["months"][j]["real_earnings"] is not None]
+    if not w:
+        raise ValueError("no earnings before this month")
+    return x["real_price"] / (sum(w) / len(w)), len(w)
+
+
+def ps_bound_history(asof_year):
+    """P/S history as a bound (Shiller has no sales; Multpl's Dec-31 table is unavailable)."""
+    h = dict(PS_FROZEN)
+    h["unavailable"] = asof_year != PS_FROZEN["valid_for_year"]
+    return h
+
+
+def shiller_histories(sh, dgs10, current_year, conv_b=False, cape_start=CAPE_START_YEAR):
+    """Annual January observations through current_year-1 (conv_b: through current_year)."""
+    last = current_year - (0 if conv_b else 1)
+    hist = {"cape": [], "pe": [], "ey": [], "dy": [], "cape_partial": []}
+    for y in range(cape_start, last + 1):
+        v, nm = shiller_cape_at(sh, _jan(sh, y))
+        hist["cape"].append((dt.date(y, 1, 1), round2(v)))
+        if nm < E10_MONTHS:
+            hist["cape_partial"].append((y, nm))
+    for y in range(PE_START_YEAR, last + 1):
+        x = sh["months"][_jan(sh, y)]
+        if x["E"] is None or x["D"] is None:
+            raise ValueError(f"January {y} earnings/dividends blank")
+        hist["pe"].append((dt.date(y, 1, 1), round2(x["P"] / x["E"])))
+        hist["ey"].append((dt.date(y, 1, 1), round2(100.0 * x["E"] / x["P"])))
+        hist["dy"].append((dt.date(y, 1, 1), round2(100.0 * x["D"] / x["P"])))
+    hist["ps"] = ps_bound_history(current_year)
+    ey = {d.year: v for d, v in hist["ey"]}
+    erp = []
+    for y in range(ERP_START_YEAR, last + 1):
+        jan = [v for d, v in dgs10.items() if d.year == y and d.month == 1]
+        if not jan or y not in ey:
+            continue  # incomplete row -> excluded, never forward-filled
+        t10 = sum(jan) / len(jan)
+        erp.append((y, t10 - ey[y], t10, ey[y]))
+    hist["erp"] = erp
+    return hist
+
+
+def shiller_current(sh, close):
+    """Current CAPE, P/E, EY, DY at the official close over Shiller's latest denominators."""
+    ms = sh["months"]
+    ie = max(i for i, x in enumerate(ms) if x["E"] is not None)
+    idv = max(i for i, x in enumerate(ms) if x["D"] is not None)
+    win = list(range(ie - E10_MONTHS + 1, ie + 1))
+    if win[0] < 0 or any(ms[j]["real_earnings"] is None for j in win):
+        raise ValueError("fewer than 120 consecutive earnings months")
+    e10 = sum(ms[j]["real_earnings"] for j in win) / E10_MONTHS
+    lc = max(i for i, x in enumerate(ms) if x["cape"] is not None)
+    e, dv = ms[ie]["E"], ms[idv]["D"]
+    pe = close / e
+    return {"cape": close / e10, "pe": pe, "ey": 100.0 / pe, "dy": 100.0 * dv / close,
+            "ps": close / PS_FROZEN["sales_per_share"],
+            "e": e, "e_month": (ms[ie]["y"], ms[ie]["m"]), "d": dv, "d_month": (ms[idv]["y"], ms[idv]["m"]),
+            "e10": e10, "e10_window": ((ms[win[0]]["y"], ms[win[0]]["m"]), (ms[win[-1]]["y"], ms[win[-1]]["m"])),
+            "cpi_ref_month": sh["cpi_ref_month"], "cpi_ref": sh["cpi_ref"],
+            "shiller_cape_latest": (ms[lc]["y"], ms[lc]["m"], ms[lc]["cape"], ms[lc]["P"]),
+            "cpi_estimated_note": [n for n in sh["notes"] if "CPI" in n]}
+
+
+def ps_bound_component(h, cur):
+    """P/S risk under the bound: 100 (exactly N/N) while cur > the known max; else neutral 50."""
+    n = h["n_hist"] + 1
+    base = {"value": cur, "first_year": h["first_year"], "last_hist_year": h["last_year"], "bound": True}
+    if h.get("unavailable"):
+        return dict(base, percentile=None, risk=NEUTRAL_RISK, count=None, N=None, neutral=True,
+                    reason=f"frozen P/S history covers {h['first_year']}-{h['last_year']} only")
+    if cur > h["hist_max"]:
+        return dict(base, percentile=100.0, risk=100.0, count=n, N=n, neutral=False)
+    return dict(base, percentile=None, risk=NEUTRAL_RISK, count=None, N=n, neutral=True,
+                reason=f"current P/S {cur:.4f} <= known history max {h['hist_max']:.2f}: percentile undeterminable "
+                       "without Multpl's full table; neutral 50 under incomplete_row_rule")
 
 
 def _floor(x, places):
@@ -541,7 +822,8 @@ def rounding_edge(hist, cur, forecasts, asof, comp, unrounded, score, spx):
     # Nearest percentile step for each scored ratio (ties included).
     for key, hk, label in (("cape", "cape", "CAPE10"), ("trailing_pe", "pe", "SP500_PE_TTM"),
                            ("price_to_sales", "ps", "SP500_PSales")):
-        vals, c = [v for _, v in hist[hk]], cur[hk]
+        vals = [hist[hk]["hist_max"]] if isinstance(hist[hk], dict) else [v for _, v in hist[hk]]
+        c = cur[hk]
         higher, lower = [v for v in vals if v > c], [v for v in vals if v <= c]
         for direction, thr, probe in (("up", min(higher) if higher else None, lambda t: t),
                                       ("down", max(lower) if lower else None, lambda t: t - 1e-9)):
@@ -556,7 +838,7 @@ def rounding_edge(hist, cur, forecasts, asof, comp, unrounded, score, spx):
     vals = [t for _, t, _, _ in hist["erp"]]
     c = cur["ust10y"] - cur["ey"]
     higher, lower = [v for v in vals if v > c], [v for v in vals if v <= c]
-    for direction, thr, eps in (("up", min(higher) if higher else None, 0.0),
+    for direction, thr, eps in (("up", min(higher) if higher else None, 1e-9),  # probe just above the row: ey+thr can round below it
                                 ("down", max(lower) if lower else None, -1e-9)):
         if thr is None:
             out["percentile_steps"].append({"metric": "ERP_Tightness", "direction": direction, "threshold": None})
@@ -766,6 +1048,282 @@ def compute(cache, facts, asof=None, validation=None):
         "governance": facts.get("governance"), "validation": validation or {},
         "facts_meta": {"retrieved": facts.get("retrieved"), "searches": searches},
     }
+
+
+def compute_shiller(cache, shiller_path, facts, asof=None, shiller_meta=None):
+    """Shiller route: Shiller denominators and history over the official close (k = 1)."""
+    sh = load_shiller(shiller_path)
+    sp500 = parse_fred(cache, "SP500")
+    if not sp500:
+        raise SystemExit("Shiller route needs FRED SP500.csv in the cache for the official close")
+    asof = dt.date.fromisoformat(asof) if asof else max(sp500)
+    if asof not in sp500:
+        raise SystemExit(f"FRED SP500 has no close for {asof}; incompatible trading date")
+    close = sp500[asof]
+    off = facts.get("official_spx_close") or {}
+    if off:
+        if dt.date.fromisoformat(off["date"]) != asof:
+            raise SystemExit("facts official SPX close date does not match ASOF")
+        if abs(off["value"] - close) > 0.005:
+            raise SystemExit(f"facts official close {off['value']} != FRED SP500 {close} at {asof}")
+    dgs10 = parse_fred(cache, "DGS10")
+    hist = shiller_histories(sh, dgs10, asof.year)
+    sc = shiller_current(sh, close)
+    em = _month_end(dt.date(*sc["e_month"], 1))
+    if em > asof:
+        raise SystemExit(f"Shiller earnings month {em} is after ASOF {asof}")
+    if shiller_meta and shiller_meta.get("last_modified"):
+        import email.utils
+        lm = email.utils.parsedate_to_datetime(shiller_meta["last_modified"]).date()
+        if lm > asof:
+            raise SystemExit(f"Shiller file last modified {lm}, after ASOF {asof}: not available at the close")
+
+    def last_on_or_before(series, d):
+        ds = [x for x in series if x <= d]
+        return (max(ds), series[max(ds)]) if ds else (None, None)
+    t10_date, t10 = last_on_or_before(dgs10, asof)
+    real_date, real = last_on_or_before(parse_fred(cache, "DFII10"), asof)
+    bei_series = parse_fred(cache, "T10YIE")
+    bei_date, bei = last_on_or_before(bei_series, t10_date)
+    bei_same_date, bei_same = last_on_or_before(bei_series, asof)
+    xc = facts.get("ust10y_same_day_cross_check")
+    if xc and xc.get("date") != asof.isoformat():
+        xc = None
+    flags = []
+    if t10_date != asof:
+        flags.append(f"UST10Y official DGS10 is {t10_date} ({t10:.2f}%); same-day cross-check "
+                     f"{xc['value']:.2f}% ({xc['date']}, secondary) shown, not scored" if xc else
+                     f"UST10Y official DGS10 is {t10_date}; no same-day cross-check")
+    cur = {"cape": sc["cape"], "pe": sc["pe"], "ps": sc["ps"], "ey": sc["ey"], "ust10y": t10}
+    comp, unrounded, score = score_components(hist, cur, facts["forecasts"], asof)
+    inst = comp["institutional"]["detail"]
+    flags += inst["flags"]
+
+    sales_end = PS_FROZEN["sales_end"]
+    sales_age = months_between(sales_end, asof)
+    stale = [f"P/S sales denominator {sales_end} is {sales_age:.1f} months old (>2 quarters)"]
+    material = sales_age > 12
+    if material:
+        stale.append("P/S sales denominator >12 months: no consistent newer source (Shiller has no sales, "
+                     "Multpl unreachable); component scored on Multpl's last sales figure and disclosed")
+    ssga = parse_ssga(_read(cache, "spy_ssga.html")) if os.path.exists(os.path.join(cache, "spy_ssga.html")) else {}
+
+    sens = {}
+    if xc:
+        c2, u2, s2 = score_components(hist, dict(cur, ust10y=xc["value"]), facts["forecasts"], asof)
+        sens["ust10y_same_day_cross_check"] = {"erp_tightness_risk": c2["erp_tightness"]["risk"],
+                                               "unrounded": u2, "score": s2}
+    hb = shiller_histories(sh, dgs10, asof.year, conv_b=True)
+    cb, ub, sb = score_components(hb, cur, facts["forecasts"], asof)
+    sens["rejected_convention_B"] = {"components": {k2: cb[k2]["risk"] for k2 in WEIGHTS},
+                                     "unrounded": ub, "score": sb}
+    h81 = shiller_histories(sh, dgs10, asof.year, cape_start=CAPE_START_YEAR_ALT)
+    c81, u81, s81 = score_components(h81, cur, facts["forecasts"], asof)
+    sens["cape_from_1881"] = {"cape_risk": c81["cape"]["risk"], "count": c81["cape"]["count"],
+                              "N": c81["cape"]["N"], "unrounded": u81, "score": s81}
+    u3 = unrounded + WEIGHTS["price_to_sales"] * (NEUTRAL_RISK - comp["price_to_sales"]["risk"])
+    sens["price_to_sales_neutral_50"] = {"unrounded": u3, "score": round_half_up(u3)}
+    sens["price_to_sales_breakeven_sales_growth"] = cur["ps"] / PS_FROZEN["hist_max"] - 1.0
+    edge = rounding_edge(hist, cur, facts["forecasts"], asof, comp, unrounded, score, close)
+    for label, kind, s_ in (
+            ("UST10Y same-day cross-check instead of prior-day DGS10", "rate", sens.get("ust10y_same_day_cross_check")),
+            ("P/S neutral-50 substitution", "methodology", sens["price_to_sales_neutral_50"]),
+            ("CAPE window from 1881 (N=146) instead of 1872 (N=155)", "methodology", sens["cape_from_1881"]),
+            ("convention B (keep the current-year January row)", "methodology", sens["rejected_convention_B"])):
+        if s_:
+            edge["scenarios"].append({"change": label, "kind": kind, "unrounded": s_["unrounded"],
+                                      "score": s_["score"], "flips": s_["score"] != score})
+
+    minor = []
+    if not off.get("official_sp_dji"):
+        minor.append(f"SPX close substituted ({off.get('source_label', 'FRED SP500, series source S&P DJI')})")
+    minor.append("P/S history known only as a bound (Multpl Dec-31 table unavailable)")
+    if sc["cpi_estimated_note"]:
+        minor.append("Shiller CPI for the latest months estimated (sets the E10 dollar basis)")
+    if inst["providers"] and all((p.get("source_quality") or "").startswith("secondary") for p in inst["providers"]):
+        minor.append("institutional forecasts secondary-sourced")
+    lag_bd = business_days_between(t10_date, asof) if t10_date else None
+    if t10_date != asof:
+        minor.append(f"UST10Y official {lag_bd} business day(s) behind ASOF")
+    for p in inst["providers"]:
+        if p.get("corroborated") is False:
+            minor.append(f"{p['provider']} latest figure single-sourced, uncorroborated")
+    for p in inst["providers"]:
+        if p["age_months"] > 11.5:
+            minor.append(f"{p['provider']} model date {p['model_date']} is {p['age_months']:.1f} months old")
+    confidence = (79 if material else 89) - len(minor)
+
+    key_values = {
+        "cape_percentile_risk": comp["cape"]["risk"], "trailing_pe_percentile_risk": comp["trailing_pe"]["risk"],
+        "price_to_sales_percentile_risk": comp["price_to_sales"]["risk"],
+        "erp_tightness_percentile_risk": comp["erp_tightness"]["risk"],
+        "institutional_10y_forecast_risk": comp["institutional"]["risk"],
+        "weighted_unrounded_score": unrounded, "score": score, "confidence": confidence}
+    check = (WEIGHTS["cape"] * key_values["cape_percentile_risk"] + WEIGHTS["trailing_pe"] * key_values["trailing_pe_percentile_risk"]
+             + WEIGHTS["price_to_sales"] * key_values["price_to_sales_percentile_risk"]
+             + WEIGHTS["erp_tightness"] * key_values["erp_tightness_percentile_risk"]
+             + WEIGHTS["institutional"] * key_values["institutional_10y_forecast_risk"])
+    if abs(check - unrounded) > 1e-9 or round_half_up(check) != score:
+        raise SystemExit(f"key_values weighted_unrounded_score {unrounded} != component sum {check}")
+
+    return {
+        "source_kind": "shiller", "asof": asof, "score": score, "unrounded": unrounded, "confidence": confidence,
+        "components": comp, "weights": WEIGHTS, "current": sc, "close": close, "official_meta": off,
+        "shiller_meta": shiller_meta or {}, "hist": hist,
+        "rates": {"ust10y": t10, "ust10y_date": t10_date, "real": real, "real_date": real_date,
+                  "breakeven": bei, "breakeven_date": bei_date, "breakeven_same_day": bei_same,
+                  "breakeven_same_day_date": bei_same_date, "cross_check": xc, "lag_business_days": lag_bd},
+        "nominal_erp": sc["ey"] - t10, "real_yield_spread": sc["ey"] - real,
+        "denominators": {"sales_end": sales_end, "sales_age_months": sales_age,
+                         "earnings_end": em, "dividends_end": _month_end(dt.date(*sc["d_month"], 1))},
+        "ssga": ssga, "context": facts.get("context", {}), "flags": flags, "stale": stale,
+        "material_stale": material, "minor_issues": minor, "sensitivity": sens, "rounding_edge": edge,
+        "erp_history": hist["erp"], "key_values": key_values, "prior_run": facts.get("prior_run"),
+        "governance": facts.get("governance"),
+    }
+
+
+def packet_shiller(r):
+    a = r["asof"].isoformat()
+    c, rt, sc, den = r["components"], r["rates"], r["current"], r["denominators"]
+    inst = c["institutional"]["detail"]
+    sens, edge, hist = r["sensitivity"], r["rounding_edge"], r["hist"]
+    score = r["score"]
+    em = "%d-%02d" % sc["e_month"]
+    cpim = "%d-%02d" % sc["cpi_ref_month"]
+    w0, w1 = ("%d-%02d" % sc["e10_window"][0]), ("%d-%02d" % sc["e10_window"][1])
+    ly, lm, lcape, lp = sc["shiller_cape_latest"]
+    hi = [(d, v) for d, v in hist["cape"] if v > c["cape"]["value"]]
+    cape_ctx = ("highest annual obs on record" if not hi else
+                "higher only in " + ", ".join(f"{d:%b %Y} ({v:.2f})" for d, v in hi) if len(hi) <= 3
+                else f"{len(hi)} annual obs higher")
+    psc = c["price_to_sales"]
+    ps_pct = "neutral 50 (undeterminable)" if psc.get("neutral") else f"percentile {psc['percentile']:.1f}"
+    prov = "; ".join(
+        f"{p['provider']} {p['low']:.1f}%" + (f"-{p['high']:.1f}% (mid {p['midpoint']:.1f}%)" if p["high"] != p["low"] else "")
+        + f" -> risk {p['risk']:.2f} [pub {p['publication_date']}, model {p['model_date']}]" for p in inst["providers"])
+    sm = r["shiller_meta"]
+    xc = rt["cross_check"]
+    lines = [
+        "MODULE: Valuation and Expected Returns",
+        f"ASOF: {a} close",
+        f"SCORE_0_100: {score}",
+        f"CONFIDENCE_0_100: {r['confidence']}",
+        "STATUS: SHILLER ROUTE, NOT OFFICIAL until Jason approves the side-by-side (build approved 2026-12-12)",
+        "TOP_3_DRIVERS:",
+        f"- CAPE10={c['cape']['value']:.2f} ({a} close / Shiller E10): {c['cape']['percentile']:.1f}th percentile of {c['cape']['N']} annual obs since {c['cape']['first_year']}; {cape_ctx}",
+        f"- SP500_PSales={psc['value']:.2f} ({a} close; sales to {den['sales_end']}): known history max {PS_FROZEN['hist_max']:.2f} ({PS_FROZEN['hist_max_date']:%b %Y}), {ps_pct}",
+        f"- EarningsYield={sc['ey']:.2f}% ({a} close; Shiller E to {em}) vs UST10Y={rt['ust10y']:.2f}% ({rt['ust10y_date']}): ERP_Nominal={r['nominal_erp']:+.2f}pp, tightness {c['erp_tightness']['value']:+.2f}pp = {c['erp_tightness']['percentile']:.1f}th pct of {c['erp_tightness']['N']} obs since {c['erp_tightness']['first_year']}",
+        "CHANGE_MY_MIND (TRIGGERS):",
+        "- CAPE10 at or below 34 (lower risk); at or above 45 (higher risk)",
+        "- SP500_PSales at or below 3.0 together with SPY FY1 P/E at or below 19 (lower risk); P/S at or above 4.0 (higher risk)",
+        "- ERP_Nominal at or above +0.5pp (+1.0pp strong repair) or blended 10Y forecast above ~6.5% nominal (lower risk); ERP_Nominal at or below -1.5pp or blended forecast at or below ~3.5% (higher risk)",
+        "KEY_METRICS:",
+        f"- CAPE10={c['cape']['value']:.2f} ({a} close {r['close']:.2f} / E10 {sc['e10']:.4f}, mean real earnings {w0}..{w1} in {cpim} CPI dollars; pct {c['cape']['percentile']:.1f}, {c['cape']['count']}/{c['cape']['N']}, {c['cape']['first_year']}-{c['cape']['last_hist_year']}+current); Shiller's own CAPE {lcape:.2f} ({ly}-{lm:02d}, price {lp:.2f})",
+        f"- SP500_PE_TTM={c['trailing_pe']['value']:.2f} ({a} close / Shiller E {sc['e']:.4f}, {em}; pct {c['trailing_pe']['percentile']:.1f}, {c['trailing_pe']['count']}/{c['trailing_pe']['N']}, {c['trailing_pe']['first_year']}-{c['trailing_pe']['last_hist_year']}+current)",
+        f"- SP500_PSales={psc['value']:.2f} ({a} close / Multpl sales/share {PS_FROZEN['sales_per_share']:.2f}, 12m ending {den['sales_end']}, {den['sales_age_months']:.1f} months lagged; {ps_pct}"
+        + (f", {psc['count']}/{psc['N']}" if not psc.get("neutral") else "") + ")",
+        f"- EarningsYield={sc['ey']:.2f}% ({a} close; 100 / PE)",
+        f"- DividendYield={sc['dy']:.2f}% ({a} close; Shiller D {sc['d']:.4f}, {'%d-%02d' % sc['d_month']}; context)",
+        f"- UST10Y_Nominal={rt['ust10y']:.2f}% ({rt['ust10y_date']}, FRED DGS10)" + (f"; same-day cross-check {xc['value']:.2f}% ({xc['date']}, not scored)" if xc else ""),
+        f"- UST10Y_Real={rt['real']:.2f}% ({rt['real_date']}, FRED DFII10)",
+        f"- Breakeven10Y={rt['breakeven']:.2f}% ({rt['breakeven_date']}, FRED T10YIE)",
+        f"- ERP_Nominal={r['nominal_erp']:+.2f}pp ({a} close EY vs {rt['ust10y_date']} 10Y); ERP_Tightness={c['erp_tightness']['value']:+.2f}pp, pct {c['erp_tightness']['percentile']:.1f}, {c['erp_tightness']['count']}/{c['erp_tightness']['N']}",
+        f"- RealYieldSpread={r['real_yield_spread']:+.2f}pp (context only)",
+        (f"- SPY_FY1_PE={r['ssga']['fy1_pe']:.2f} ({r['ssga'].get('asof')}, State Street, not rescaled)" if r["ssga"].get("fy1_pe") is not None
+         else f"- SPY_FY1_PE=N/A ({a}, not available: State Street page not in cache)"),
+        _ctx_metric("QQQ_Forward_PE", r["context"].get("qqq_forward_pe"), a),
+        f"- Institutional_10Y: {prov}; blended midpoint {inst['blended_midpoint']:.2f}%, risk {inst['risk']:.2f}",
+        f"- Price_Reconciliation: official SPX {r['close']:.2f} ({a}, FRED SP500); Shiller denominators carry no embedded price, k=1 by construction",
+        f"- Components: CAPE {c['cape']['risk']:.2f}x{WEIGHTS['cape']:.2f} + PE {c['trailing_pe']['risk']:.2f}x{WEIGHTS['trailing_pe']:.2f} + P/S {psc['risk']:.2f}x{WEIGHTS['price_to_sales']:.2f} + ERP {c['erp_tightness']['risk']:.2f}x{WEIGHTS['erp_tightness']:.2f} + Inst {c['institutional']['risk']:.2f}x{WEIGHTS['institutional']:.2f} = {r['unrounded']:.4f} -> {score}",
+        "NOTES:",
+        f"- Source: Shiller ie_data.xls ({sm.get('url', 'URL not supplied')}; Last-Modified {sm.get('last_modified', 'n/a')}; {sm.get('size', 'n/a')} bytes; sha256 {sm.get('sha256', 'n/a')}). Weights, percentile rule and forecast mapping unchanged ({METHODOLOGY_VERSION}); the source switch is pending Jason's approval.",
+        f"- Shiller latest row is provisional ({'; '.join(sc['cpi_estimated_note']) or 'no note'}); E10 uses the 120 most recent months with earnings ({w0}..{w1}) in {cpim} CPI dollars (CPI {sc['cpi_ref']:.4f}); months after {em} have no earnings and are not used.",
+        f"- Annual history: one January row per year; CAPE {c['cape']['first_year']}-{c['cape']['last_hist_year']} (1872-1880 partial-window CAPE from earnings since 1871.01; Shiller's column starts 1881), PE {c['trailing_pe']['first_year']}-{c['trailing_pe']['last_hist_year']}, EY 2000-{c['erp_tightness']['last_hist_year']} with the January mean of FRED DGS10; values rounded to 2 decimals.",
+        f"- CAPE window alternative: from 1881 (N={sens['cape_from_1881']['N']}) CAPE risk {sens['cape_from_1881']['cape_risk']:.2f} -> {sens['cape_from_1881']['unrounded']:.4f} -> {sens['cape_from_1881']['score']}.",
+        f"- P/S: Shiller has no sales; current = close / {PS_FROZEN['sales_per_share']:.2f} (Multpl, 12m to {den['sales_end']}); history known only as 26 Dec-31 rows 2000-2025 with max {PS_FROZEN['hist_max']:.2f}. "
+        + (f"Above that max the percentile is exactly 100; it stays 100 unless sales/share grew >{sens['price_to_sales_breakeven_sales_growth']*100:.1f}% since {den['sales_end']:%b %Y}. " if not psc.get("neutral") else f"{psc['reason']}. ")
+        + f"Neutral-50 would give {sens['price_to_sales_neutral_50']['unrounded']:.4f} -> {sens['price_to_sales_neutral_50']['score']}.",
+    ]
+    if r.get("governance"):
+        g = r["governance"]
+        lines.append(f"- Governance: {g['note']} (record: {g.get('source', 'source not supplied')}, {g.get('date', 'date not supplied')}).")
+    lines.append(
+        f"- Rounding edge: unrounded {edge['unrounded']:.4f} -> {score}; {edge['distance_up']:+.4f} to {edge['up_boundary']:.1f} (-> {score + 1}), "
+        f"{-edge['distance_down']:+.4f} to {edge['down_boundary']:.1f} (-> {score - 1}).")
+    flips = [s_ for s_ in edge["scenarios"] if s_["flips"]]
+    holds = [s_ for s_ in edge["scenarios"] if not s_["flips"]]
+    lines.append("- Single-input alternatives (each alone): FLIPS: " + ("; ".join(_scen(s_) for s_ in flips) or "none")
+                 + ". HOLDS: " + ("; ".join(_scen(s_) for s_ in holds) or "none") + ".")
+    steps = []
+    for st in edge["percentile_steps"]:
+        if st["threshold"] is None:
+            steps.append(f"{st['metric']} {st['direction']}: no further step")
+            continue
+        up_ = st["direction"] == "up"
+        rnd = _ceil if up_ else _floor
+        eq = (f"10Y {rnd(st['ust10y_equiv'], 2):.2f}% ({st['ust10y_move_bp']:+.0f}bp)" if "ust10y_equiv" in st else "")
+        if st.get("spx_equiv"):
+            eq += (" or " if eq else "") + f"SPX {st['spx_equiv']:.2f} ({st['spx_move_pct']:+.2f}%, this ratio only)"
+        steps.append(f"{st['metric']} {'>=' if up_ else '<'} {rnd(st['threshold'], 2):.2f} [{eq}] -> {st['unrounded']:.4f} -> {st['score']}"
+                     + (" FLIP" if st["flips"] else ""))
+    lines.append("- Nearest percentile steps (each alone): " + "; ".join(steps) + ".")
+    for f_ in r["flags"]:
+        lines.append(f"- Flag: {f_}.")
+    for s_ in r["stale"]:
+        lines.append(f"- Stale: {s_}.")
+    lines.append("- Confidence deductions: " + "; ".join(r["minor_issues"]) + ".")
+    lines.append("- Valuation is a slow-moving pacing input, not a timing signal; high valuation never justifies taxable selling or an indefinite pause.")
+    return "\n".join(lines)
+
+
+def validate_shiller(sh, dgs10):
+    """Agent-of-record cases and the 2026-11-19 exact-count regression on Shiller history."""
+    hist = shiller_histories(sh, dgs10, 2026)
+    results, ok = {}, True
+    for d, case in VALIDATION.items():
+        comp, unr, sc = score_components(hist, case["current"], case["forecasts"], dt.date.fromisoformat(d))
+        res = {"unrounded": unr, "score": sc, "components": {k: comp[k]["risk"] for k in WEIGHTS},
+               "N": {k: comp[k].get("N") for k in WEIGHTS if k != "institutional"}, "checks": []}
+        for k, pub in case["published"].items():
+            if k == "score":
+                res["checks"].append((k, pub, sc, sc == pub))
+            elif k == "unrounded":
+                res["checks"].append((k, pub, round(unr, 2), None))
+            else:
+                res["checks"].append((k, pub, round(comp[k]["risk"], 2), abs(comp[k]["risk"] - pub) <= COMPONENT_TOL))
+            ok &= res["checks"][-1][3] is not False
+        results[d] = res
+    rc = REGRESSION_1119
+    comp, unr, sc = score_components(hist, rc["current"], rc["forecasts"], dt.date.fromisoformat(rc["asof"]))
+    res = {"unrounded": unr, "score": sc, "components": {k: comp[k]["risk"] for k in WEIGHTS},
+           "N": {k: comp[k].get("N") for k in WEIGHTS if k != "institutional"}, "checks": []}
+    for k, (cnt, n) in rc["counts"].items():
+        got = (comp[k]["count"], comp[k]["N"])
+        res["checks"].append((f"{k} count", f"{cnt}/{n}", f"{got[0]}/{got[1]}", got == (cnt, n)))
+    res["checks"].append(("unrounded", rc["unrounded"], round(unr, 10), abs(unr - rc["unrounded"]) < 5e-11))
+    res["checks"].append(("score", rc["score"], sc, sc == rc["score"]))
+    ok &= all(g for *_x, g in res["checks"])
+    results[rc["asof"] + " (regression)"] = res
+    return ok, results, hist
+
+
+def anchor_report(hist):
+    """Committed Multpl anchor rows vs Shiller's January rows (target 3): differences reported."""
+    out = []
+    for metric, key in (("cape", "cape"), ("pe", "pe"), ("ey", "ey")):
+        rows = {d.year: v for d, v in hist[key]}
+        for year, val in ANCHOR_ROWS[metric]:
+            y = year if year is not None else min(rows, key=lambda yy: (abs(rows[yy] - val), -yy))
+            out.append({"metric": metric, "anchor": val, "anchor_year": year, "shiller_year": y,
+                        "shiller": rows.get(y), "match": rows.get(y) == val})
+    erp = {y: t for y, t, _t10, _ey in hist["erp"]}
+    for year, val in ANCHOR_ROWS["erp"]:
+        got = erp.get(year)
+        places = len(repr(val).split(".")[1])
+        out.append({"metric": "erp", "anchor": val, "anchor_year": year, "shiller_year": year,
+                    "shiller": got, "match": got is not None and round(got, places) == val})
+    return out
 
 
 # --------------------------------------------------------------------------------------
@@ -1123,7 +1681,7 @@ def validate(cache):
     return ok, results, mism
 
 
-def self_test(cache):
+def self_test(cache, shiller=None):
     # Unit checks that need no data.
     assert abs(forecast_to_risk(3.2) - 68.0) < 1e-9
     assert abs(forecast_to_risk(5.2) - 45.0) < 1e-9
@@ -1165,9 +1723,62 @@ def self_test(cache):
     live = [dict(f, low=f["low"], high=f["high"]) for f in VALIDATION["2026-09-17"]["forecasts"]]
     ia = institutional_anchor(live, asof)
     assert len(ia["providers"]) == 3 and not ia["excluded"]
+    # Shiller-route units: date parsing, rounding, link selection, the P/S bound.
+    assert shiller_date(1871.01) == (1871, 1) and shiller_date(2025.1) == (2025, 10)
+    assert shiller_date(2026.12) == (2026, 12)
+    for bad in (2025.13, 2025.0, 2025.105):
+        try:
+            shiller_date(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(bad)
+    assert round2(24.2905) == 24.29 and round2(40.576957) == 40.58 and round2(1.005) == 1.01
+    land = ('<a href="//img1.wsimg.com/blobby/go/u/downloads/x/old_ie_data.xls?ver=1">old</a>'
+            '<a href="//img1.wsimg.com/blobby/go/u/downloads/y/ie_data.xls?ver=2">new</a>')
+    assert find_shiller_link(land) == "https://img1.wsimg.com/blobby/go/u/downloads/y/ie_data.xls?ver=2"
+    try:
+        find_shiller_link(land.replace("ie_data.xls?ver=2", "other.xls"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("missing ie_data.xls link accepted")
+    psb = ps_bound_history(2026)
+    assert ps_bound_component(psb, 3.36)["risk"] == 100.0 and ps_bound_component(psb, 3.36)["count"] == 27
+    assert ps_bound_component(psb, 3.35)["risk"] == NEUTRAL_RISK and ps_bound_component(psb, 3.35)["neutral"]
+    assert ps_bound_component(ps_bound_history(2027), 9.0)["risk"] == NEUTRAL_RISK
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import xls_biff8
+    assert xls_biff8.self_test()
     print("unit checks: PASS")
     if not cache:
-        raise SystemExit("--self-test needs --cache DIR (Multpl tables + FRED DGS10) for the 08-14/09-17 validation")
+        raise SystemExit("--self-test needs --cache DIR (FRED DGS10, plus Multpl tables or --shiller FILE)")
+    ran = False
+    if shiller:
+        ran = True
+        sh = load_shiller(shiller)
+        dgs10 = parse_fred(cache, "DGS10")
+        ok, results, hist = validate_shiller(sh, dgs10)
+        print_validation(results, [])
+        anchors = anchor_report(hist)
+        for a in anchors:
+            print(f"   anchor {a['metric']:4s} {a['anchor']!s:>9} ({a['anchor_year'] or 'year unrecorded'}) "
+                  f"-> Shiller {a['shiller_year']} {a['shiller']!s:>9}  [{'same' if a['match'] else 'DIFFERS'}]")
+        assert ok, "Shiller-route validation FAILED"
+        print("Shiller-route validation (08-14, 09-17, 11-19 exact counts): PASS")
+        for d, case in list(VALIDATION.items()) + [(REGRESSION_1119["asof"], REGRESSION_1119)]:
+            asof_d, fc = dt.date.fromisoformat(d), case["forecasts"]
+            comp, unr, sc = score_components(hist, case["current"], fc, asof_d)
+            edge = rounding_edge(hist, case["current"], fc, asof_d, comp, unr, sc, 1.0)
+            assert abs(edge["distance_up"] + edge["distance_down"] - 1.0) < 1e-9
+            for s in edge["scenarios"] + [p for p in edge["percentile_steps"] if p.get("threshold") is not None]:
+                assert s["score"] == round_half_up(s["unrounded"]) and s["flips"] == (s["score"] != sc)
+        print("Shiller-route rounding-edge checks: PASS")
+    if not os.path.exists(os.path.join(cache, TABLES["cape"])):
+        if not ran:
+            raise SystemExit("no Multpl tables in the cache and no --shiller FILE: nothing to validate")
+        print("Multpl tables not in the cache: Multpl-path validation not run (optional source)")
+        return
     ok, results, mism = validate(cache)
     print_validation(results, mism)
     assert ok, "agent-of-record validation FAILED"
@@ -1199,8 +1810,10 @@ def print_validation(results, mism):
         print(f"{d}: unrounded {res['unrounded']:.3f} -> {res['score']}  N={res['N']}")
         for k, pub, got, good in res["checks"]:
             tag = "info" if good is None else ("ok" if good else "FAIL")
-            print(f"   {k:16s} published {pub:>7}  computed {got:>8}  [{tag}]")
-        w = res["with_0814_basket"]
+            print(f"   {k:22s} published {pub!s:>13}  computed {got!s:>13}  [{tag}]")
+        w = res.get("with_0814_basket")
+        if w is None:
+            continue
         print(f"   (chosen convention with the 08-14 forecast basket: {w['unrounded']:.3f} -> {w['score']})")
         b = res["rejected_convention_B"]
         print("   rejected convention B (keep Jan 1 current-year rows): "
@@ -1226,11 +1839,43 @@ def main(argv=None):
     ap.add_argument("--asof")
     ap.add_argument("--json", metavar="OUT")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--shiller", metavar="XLS", help="Shiller ie_data.xls: use the Shiller route")
+    ap.add_argument("--shiller-meta", metavar="JSON", help="shiller_fetch.json (URL, Last-Modified, size, sha256)")
+    ap.add_argument("--fetch-shiller", metavar="NEWDIR", help="download ie_data.xls into a new empty directory")
     a = ap.parse_args(argv)
     if a.fetch:
         return 0 if fetch(a.fetch) else 1
+    if a.fetch_shiller:
+        return 0 if fetch_shiller(a.fetch_shiller) else 1
     if a.self_test:
-        self_test(a.cache)
+        self_test(a.cache, a.shiller)
+        return 0
+    if a.shiller:
+        if not (a.cache and a.facts):
+            ap.error("--cache (FRED SP500/DGS10/DFII10/T10YIE) and --facts are required for a run")
+        with open(a.facts) as fh:
+            facts = json.load(fh)
+        meta = None
+        if a.shiller_meta:
+            with open(a.shiller_meta) as fh:
+                meta = json.load(fh)
+        sh = load_shiller(a.shiller)
+        ok, results, hist = validate_shiller(sh, parse_fred(a.cache, "DGS10"))
+        print("== Shiller-route validation ==")
+        print_validation(results, [])
+        print("validation_pass:", ok)
+        r = compute_shiller(a.cache, a.shiller, facts, a.asof, meta)
+        print("\n```\nSUPERVISOR PACKET (COPY/PASTE)")
+        print(packet_shiller(r))
+        print("```")
+        if a.json:
+            with open(a.json, "w") as fh:
+                json.dump(_jsonable({"result": {k: v for k, v in r.items() if k != "hist"},
+                                     "validation": results, "validation_pass": ok,
+                                     "anchors": anchor_report(hist)}), fh, indent=1)
+        if not ok:
+            print("VALIDATION FAILED: not a usable score")
+            return 1
         return 0
     if not (a.cache and a.facts):
         ap.error("--cache and --facts are required for a run")

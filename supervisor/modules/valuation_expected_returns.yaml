@@ -160,6 +160,17 @@ MODULE_TRANSFER_HANDOFF:
           Added an explicit official-close reconciliation rule when an aggregator's embedded
           S&P 500 price stamp conflicts with the official S&P Dow Jones Indices close. This was
           a data-quality correction, not a score-methodology change.
+      - period: "2026-12-12 (build approved; switch pending)"
+        change: >-
+          Jason approved building the Shiller route on 2026-12-12 ("go ahead with the Shiller
+          route") after www.multpl.com refused every connection from 2026-11-24. Shiller's own
+          ie_data.xls becomes the primary source for CAPE, trailing P/E, earnings yield and
+          dividend yield (data_pipeline.shiller_route); Multpl becomes an optional secondary
+          source. Weights, the inclusive annual percentile rule, the history windows and the
+          nominal forecast mapping are unchanged. The switch becomes official only after Jason
+          approves the side-by-side in supervisor/plans/2026-12-12-valuation-shiller-results.md;
+          until then the Valuation treatment he chose on 2026-12-12 stands (last verified 85,
+          2026-11-19 close, with a stale-data warning, in a PROVISIONAL blend).
     score_history:
       - {asof: "2026-01-05 close", score: 86}
       - {asof: "2026-01-12 close", score: 88}
@@ -171,7 +182,11 @@ MODULE_TRANSFER_HANDOFF:
   data_pipeline:
     primary_sources:
       - {source: "S&P Dow Jones Indices", use: "Official S&P 500 closing level and index facts; authoritative when another source embeds a conflicting SPX price."}
-      - {source: "Robert Shiller / Yale data", use: "Preferred underlying source for CAPE and long-run earnings history."}
+      - source: "Robert Shiller / Yale data"
+        use: >-
+          Preferred underlying source for CAPE and long-run earnings history. Since the
+          2026-12-12 build (switch pending Jason's approval) it is the primary source for CAPE,
+          trailing P/E, earnings yield and dividend yield; see shiller_route.
       - {source: "Federal Reserve H.15", use: "Official nominal and real Treasury constant-maturity yields."}
       - source: "FRED"
         series:
@@ -191,7 +206,9 @@ MODULE_TRANSFER_HANDOFF:
         use: >-
           Convenient current and annual-history tables for CAPE, trailing P/E, price/sales,
           dividend yield, earnings yield, and rates. Treat as a derived/aggregated source and
-          reconcile its embedded index price with the official S&P close.
+          reconcile its embedded index price with the official S&P close. Since the 2026-12-12
+          build it is optional: when a complete Multpl cache is present the original path still
+          runs, but for CAPE, P/E, EY and DY Shiller is primary (splice_or_proxy_rules).
       - {source: "Morningstar", use: "Permitted for an institutional-forecast roundup when the official provider tool is dynamic, inaccessible, or login-gated."}
       - {source: "Fortune or another reputable financial publication", use: "Permitted only when it clearly attributes an exact forecast and publication date to the original institution."}
       - {source: "MacroMicro", use: "Market-cap-to-GDP or Nasdaq valuation context; not preferred for scored inputs."}
@@ -273,6 +290,50 @@ MODULE_TRANSFER_HANDOFF:
           Do not rescale an issuer- or FactSet-reported forward P/E unless its exact price
           stamp and earnings denominator are known. Prefer reporting the published figure with
           its own as-of date.
+    shiller_route:
+      status: "Built 2026-12-12 with Jason's approval; official only after he approves the side-by-side."
+      file: >-
+        ie_data.xls linked from https://shillerdata.com/ (file host img1.wsimg.com; the link is
+        protocol-relative and its UUID path and ?ver= token rotate with each upload). Take only
+        the file named exactly ie_data.xls, never old_ie_data.xls or a mirror. HTTPS only.
+        Download into a new empty scratch directory, record URL, Last-Modified, size and sha256,
+        parse with python3 -I, and never commit the raw file.
+      reader: >-
+        tools/xls_biff8.py (stdlib OLE2 + BIFF8). Sheet "Data"; header row found by its labels
+        (Date, P, D, E, CPI); one row per month from 1871.01, consecutive, 12 per complete year;
+        E and D blank only at the tail. The tool re-derives Shiller's real earnings
+        (E x CPI_latest_row / CPI) and CAPE (real price over the mean real earnings of months
+        t-120..t-1, blanks skipped) and fails if either convention changes.
+      annual_history: >-
+        One January row per calendar year through ASOF.year-1 stands for Multpl's "Jan 1, Y" row;
+        each derived value rounded half-up to 2 decimals. CAPE: January 1872..ASOF.year-1 (Shiller's
+        CAPE column from 1881; 1872-1880 are partial-window CAPE rows, real price over the mean real
+        earnings of the available months since 1871.01), N = 155 at a 2026 ASOF; the 1881 start
+        (N = 146) is reported as an alternative. Trailing P/E: January P / E, 1871..ASOF.year-1
+        (N = 156). Earnings yield: January 100 x E / P, 2000..ASOF.year-1, paired with FRED's
+        January mean of DGS10 for ERP tightness (N = 27). Dividend yield: context only.
+      current_values: >-
+        Official close (FRED SP500 at the ASOF; never Shiller's monthly-average price) over
+        Shiller denominators. TTM EPS = Shiller's latest non-blank E (state its month);
+        P/E = close / E; EY = 100 / P/E; DY = latest D / close x 100 (context);
+        CAPE = close / E10, E10 = mean real earnings over the 120 most recent months with
+        earnings, in the dollars of the CPI of Shiller's latest row (state the CPI month and that
+        later months without earnings are not used; compare with Shiller's own CAPE column for its
+        latest month). k = 1 by construction: Multpl's embedded-price gates do not apply; the
+        official-close checks do. The file must be dated on or before the ASOF.
+      price_to_sales: >-
+        Shiller has no sales. Current P/S = official close / 2,042.16 (Multpl nominal TTM sales per
+        share, 12 months to 2025-09-30, recorded in supervisor/runs/2026-11-20/valuation_facts.json);
+        report the denominator date and keep the stale-sales confidence cap. History: Multpl's 26
+        Dec-31 rows 2000-2025 are not available; only their maximum (3.35, Dec 2025) is known. While
+        current P/S > 3.35 the percentile is exactly 27/27 = 100 whatever the other rows are. If
+        current P/S <= 3.35 the percentile cannot be determined: score P/S neutral 50 under
+        incomplete_row_rule and disclose it. The bound is valid for 2026 ASOFs only. If Multpl
+        returns, use its real table instead. Jason accepted scoring P/S on the old sales figure,
+        clearly flagged as stale.
+      reconciliation: >-
+        Reproduces the 2026-08-14 (89) and 2026-09-17 (86) agent-of-record cases and the 2026-11-19
+        official exactly (CAPE 153/155, P/E 143/156, P/S 27/27, ERP 22/27, 85.3541069295 -> 85).
     splice_or_proxy_rules:
       - "Prefer direct Shiller/Yale data for CAPE; Multpl may be used as a Shiller-derived history proxy when the primary file is inconvenient or temporarily unavailable."
       - "SPY FY1 P/E is an acceptable proxy for S&P 500 forward valuation, but it is contextual rather than scored because the history and calculation methodology are not fully consistent with FactSet."
@@ -322,8 +383,8 @@ MODULE_TRANSFER_HANDOFF:
 
   calculations:
     formulas:
-      cape: "CAPE = current index price / average real earnings over the prior 10 years."
-      trailing_pe: "Trailing P/E = current index price / trailing as-reported earnings per share."
+      cape: "CAPE = current index price / average real earnings over the prior 10 years. Shiller route: official close / mean real earnings of the 120 most recent months with earnings (data_pipeline.shiller_route.current_values)."
+      trailing_pe: "Trailing P/E = current index price / trailing as-reported earnings per share. Shiller route: official close / Shiller's latest non-blank E."
       earnings_yield: "Earnings yield percent = 100 / trailing P/E."
       forward_pe: "Forward P/E = current price / expected next-12-month or FY1 earnings; use provider-reported methodology."
       price_to_sales: "Price/sales = current index price / trailing 12-month sales per share."
