@@ -31,6 +31,32 @@ Context rows (0% weight, never blended into the score):
     otherwise N/A with the reason. Full-history index readings are never mixed with ETF-era
     calibration; they are not computed here (Stooq full histories are not cached).
 
+Price convention (spec data_pipeline.adjusted_or_unadjusted_prices; approved by Jason 2026-12-12)
+  * OFFICIAL, with --dividends FILE --dividends-through DATE: every ETF close after the 2025-12-26
+    seed is adjusted for the dividends ACTUALLY PAID with the discrete forward total-return method
+    this tool already used for its sensitivity (_div_discrete):
+        ln P_adj(t) = ln P(t) + sum over ex-dates e with seed < e <= t of -ln(1 - D_e / P(e-1))
+    P = cached split-adjusted Robinhood close, D_e = FILE amount per current share, e-1 = the
+    cached session before e. Only ex-dates after the seed and on or before the as-of count. The
+    seed, the fixed bands and the engine are unchanged, so the composite, every SPY/QQQ/IWM risk
+    value and the r-levels come from the adjusted closes. C(t) = exp(sum ...) >= 1 is the
+    cumulative factor: engine levels are in ADJUSTED units, and level / C(as-of) is the RAW-PRICE
+    EQUIVALENT, comparable with traded closes (identical to the level on a series back-adjusted
+    to the as-of, the uploaded yfinance base's convention). Risk values do not depend on the units.
+    Template keys, triggers, CSV and snapshot carry traded closes and raw-price equivalents; the
+    *_adjusted keys carry adjusted units. FILE is tools/dividends.py output
+    (symbol,ex_date,amount,prev_close,factor,source); DATE is the last session of the bars it was
+    built from (its report's 'last'). Refused (exit 2): as-of after DATE; a FILE row after DATE;
+    no SPY/QQQ/IWM row on or before the seed (coverage of the seed not shown, so a post-seed
+    dividend could be missing); an ex-date in (seed, as-of] that is not a cached session;
+    prev_close not equal to the cached prior close (to the cent); factor != 1 - amount/prev_close;
+    duplicate, malformed or unsourced rows. The 2026-09-17 lineage validation keeps the raw-close
+    engine, the agent of record's convention.
+  * LEGACY, without --dividends: raw split-adjusted closes after the seed on the adjusted base,
+    byte-identical to the tool before 2026-12-12, with the assumed-dividend sensitivity (DIV_EVENTS,
+    DIV_YIELD) and its confidence deduction. Not the official convention since 2026-12-12; kept
+    for comparison and for the self-test gates.
+
 Inputs
   --cache DIR      DIR/{SPY,QQQ,IWM,SPX,NDX,VIX}.csv, header date,low,high,close
                    (Robinhood split-adjusted raw closes, NOT dividend-adjusted).
@@ -39,6 +65,9 @@ Inputs
   --fred-vix3m CSV FRED VXVCLS (observation_date,VXVCLS): VIX/VIX3M term structure.
   --fred-idx CSV   FRED observation_date,SP500,NASDAQ100[,...]: SPX/NDX close cross-check and
                    modern-window rows where the history is long enough.
+  --dividends CSV  tools/dividends.py output: the dividends actually paid (official convention).
+  --dividends-through DATE
+                   last session covered by --dividends; required with it.
   --now T          America/Chicago wall clock YYYY-MM-DDTHH:MM (default: system clock).
 
 Row rules, applied in order to every cached series:
@@ -59,19 +88,25 @@ Continuity check: after 2026-09-17 the SPY/SPX and QQQ/NDX close ratios (Robinho
 not move more than RATIO_JUMP_TOL (0.5%) per session except on the assumed ex-dividend dates
 (looser 1.0% bound, reported). A break puts a WARNING line in the packet header and costs confidence; it is
 not a refusal. The ex-dividend dates and amounts in DIV_EVENTS are assumed, not verified.
+With --dividends the check runs on the actual-dividend-adjusted ETF closes: the ex-dividend drop
+disappears, so no session is exempt; every session, actual ex-dates included, is held to 0.5%,
+and the actual ex-dates are reported with their adjusted and raw-close ratio changes.
 
 Exit codes
   0  report written (self-test: all checks passed)
   1  self-test failed
   2  refused: a data guard tripped (intraday/future row, incomplete final row, missing session,
-     mismatched ETF dates, as-of not a cached session, unreadable input); also argparse usage errors
+     mismatched ETF dates, as-of not a cached session, unreadable input, a dividends-file guard);
+     also argparse usage errors
   3  report written but the 2026-09-17 lineage validation FAILED and --allow-unvalidated was
      not given; the packet header carries a VALIDATION FAILED warning
 
 Usage:
     python3 tools/quant_risk.py --cache DIR [--fred-vix F] [--fred-vix3m F] [--fred-idx F]
+                                --dividends F --dividends-through YYYY-MM-DD
                                 [--asof YYYY-MM-DD] [--now YYYY-MM-DDTHH:MM]
     python3 tools/quant_risk.py --cache DIR --fred-vix F [--fred-idx F] --self-test
+                                [--dividends F --dividends-through YYYY-MM-DD]
 
 Stdlib only. Decision support only; not financial advice.
 """
@@ -82,6 +117,7 @@ import argparse
 import contextlib
 import csv
 import datetime as dt
+import hashlib
 import io
 import math
 import os
@@ -215,6 +251,60 @@ DIV_EVENTS = {
     "IWM": [("2026-03-18", 0.55), ("2026-06-09", 0.75), ("2026-09-16", 0.75)],
 }
 DIV_YIELD = {"SPY": 0.012, "QQQ": 0.005, "IWM": 0.010}  # continuous-accrual approximation
+
+# ---- Actual dividends: the OFFICIAL price convention since 2026-12-12 (approved by Jason) ---
+DIV_APPROVED = "2026-12-12"
+DIV_COLUMNS = ("symbol", "ex_date", "amount", "prev_close", "factor", "source")
+DIV_FACTOR_TOL = 1e-11      # CSV factor (printed to 12 dp) vs 1 - amount/prev_close
+DIV_PREV_CLOSE_TOL = 0.005  # CSV prev_close vs the cached close of the prior session: to the cent
+ETF_METHOD_ADJ = ("Fixed-band continuation: uploaded-history bands fixed at 2025-12-26 fixtures; "
+                  "trend/smooth seeded 2025-12-26 (clean fixture seed); split-adjusted Robinhood "
+                  "closes after seed adjusted for the dividends actually paid (discrete forward "
+                  "total return, approved 2026-12-12)")
+GOVERNANCE_NOTE_ADJ = (
+    "Supervisor self-run at Jason's request (2026-10-30: 'it would be much easier going forward if "
+    "you could simply run them all yourself'; recorded in CLAUDE.md), replacing the external agent; "
+    "spec supervisor/modules/quant_risk.yaml via tools/quant_risk.py; one approved methodology "
+    "change: ETF closes adjusted for the dividends actually paid (Jason 2026-12-12: 'we need to "
+    "adjust the modules for the dividends actually paid').")
+
+# Self-test fixture: the SPY/QQQ/IWM rows of the 2026-12-12 tools/dividends.py dataset (Robinhood
+# day bars, adjustment_type split vs all, fetched 2026-12-12; SPY amounts confirmed by SSGA's
+# historical distributions) with ex-dates through DIV_FIXTURE_THROUGH, in the --dividends format.
+DIV_FIXTURE_THROUGH = "2026-10-28"
+_DIV_RH = "robinhood-day-split-vs-all-20261212:offset-step"
+_DIV_SSGA = _DIV_RH + ";ssga-hist-distributions-20261212:confirmed"
+DIV_FIXTURE = (
+    ("IWM", "2025-09-16", "0.676797", "239.35", "0.997172354293", _DIV_RH),
+    ("IWM", "2025-12-16", "0.842454", "251.93", "0.996655999682", _DIV_RH),
+    ("IWM", "2026-03-17", "0.442026", "248.92", "0.998224224650", _DIV_RH),
+    ("IWM", "2026-06-15", "0.695129", "292.95", "0.997627141150", _DIV_RH),
+    ("IWM", "2026-09-15", "0.750436", "287.91", "0.997393504915", _DIV_RH),
+    ("QQQ", "2025-09-22", "0.693950", "599.35", "0.998842162343", _DIV_RH),
+    ("QQQ", "2025-12-22", "0.794080", "617.05", "0.998713102666", _DIV_RH),
+    ("QQQ", "2026-03-23", "0.732820", "582.06", "0.998740988901", _DIV_RH),
+    ("QQQ", "2026-06-22", "0.813490", "740.62", "0.998901609462", _DIV_RH),
+    ("QQQ", "2026-09-21", "0.751430", "721.45", "0.998958444799", _DIV_RH),
+    ("SPY", "2025-09-19", "1.831114", "662.26", "0.997235052698", _DIV_SSGA),
+    ("SPY", "2025-12-19", "1.993368", "676.47", "0.997053279525", _DIV_SSGA),
+    ("SPY", "2026-03-20", "1.796999", "659.80", "0.997276448924", _DIV_SSGA),
+    ("SPY", "2026-06-18", "1.903516", "740.96", "0.997431013820", _DIV_SSGA),
+    ("SPY", "2026-09-18", "1.888834", "762.60", "0.997523165486", _DIV_SSGA),
+)
+# Pinned regression (self-test section 13), computed 2026-12-12 with adjusted_engines() on the
+# self-test cache (the 2026-12-09 official cache cut at 2026-10-28) with DIV_FIXTURE, as-of
+# 2026-10-28, and reproduced to 2e-16 by an independent re-implementation that builds the
+# adjusted close series explicitly (no import of this tool). Composite/smooth tolerance 5e-7 (the
+# existing composite-pin tolerance), factors 1e-9. Raw-close engine on the same cache: 0.971087.
+DIV_PIN = {
+    "c0917": 0.9730022,  # 0.9730021931873141
+    "c1028": 0.9733259,  # 0.9733258621195967
+    "score": 97,
+    "smooth": {"SPY": 0.9972375, "QQQ": 0.9374584, "IWM": 0.9003871},
+    "C": {"SPY": 1.0078098040, "QQQ": 1.0034066861, "IWM": 1.0067858506},
+    "ex": ["2026-03-20", "2026-06-18", "2026-09-18", "2026-03-23", "2026-06-22", "2026-09-21",
+           "2026-03-17", "2026-06-15", "2026-09-15"],
+}
 
 CLOSE_HOUR_CT = 15  # 15:00 America/Chicago regular close (early-close days treated as 15:00)
 
@@ -436,13 +526,28 @@ def _state(date, price, trend, raw, smooth, u, dl, width):
             "vs": {r: price / lv[r] - 1.0 for r in R_LEVELS}}
 
 
+def _units(st: dict, a: float) -> None:
+    """Dividend-adjusted state: the engine levels are in ADJUSTED units (cumulative log factor a
+    since the seed, C = exp(a)). Keep them as levels_adj / spot_adj and express levels in nominal
+    terms (the raw-price equivalent, level / C); vs is unit-free and unchanged."""
+    k = math.exp(-a)
+    st["levels_adj"] = st["levels"]
+    st["spot_adj"] = st["spot"] * math.exp(a)
+    st["cum_log"] = a
+    st["levels"] = {r: v * k for r, v in st["levels"].items()}
+    st["vs"] = {r: st["spot"] / st["levels"][r] - 1.0 for r in R_LEVELS}
+
+
 def run_engine(sym: str, series: list[tuple[str, float]], seed: str = "clean",
                log_adj=None) -> list[dict]:
     """Per-session states starting with the seed row.
 
     seed='clean'    : 2025-12-26 fixture seed (canonical).
     seed='reanchor' : 2026-08-14 published p@r0.5/risk_smooth (lineage sensitivity).
-    log_adj(date, n): optional additive log adjustment to each post-seed close (dividends).
+    log_adj(date, n): optional additive log adjustment to each post-seed close (dividends): the
+                      actual dividends (official since 2026-12-12) or the legacy assumed ones.
+                      States then also carry levels_adj, spot_adj and cum_log; levels are the
+                      raw-price equivalents (see _units).
     """
     fx = FIXTURES[sym]
     dl, dh = fx["dev_low"], fx["dev_high"]
@@ -466,21 +571,22 @@ def run_engine(sym: str, series: list[tuple[str, float]], seed: str = "clean",
     u0 = (lp0 - trend - dl) / width
     raw0 = fx["risk_raw"] if seed == "clean" else min(1.0, max(0.0, u0))
     hist = [_state(sd, p0, trend, raw0, smooth, u0, dl, width)]
+    if log_adj is not None:
+        _units(hist[0], log_adj(sd, 0))
     n = 0
     for d, p in series:
         if d <= sd:
             continue
         n += 1
-        lp = math.log(p) + (log_adj(d, n) if log_adj else 0.0)
+        a = log_adj(d, n) if log_adj else 0.0
+        lp = math.log(p) + a
         trend = a_t * lp + (1.0 - a_t) * trend
         u = (lp - trend - dl) / width
         raw = min(1.0, max(0.0, u))
         smooth = a_s * raw + (1.0 - a_s) * smooth
         st = _state(d, p, trend, raw, smooth, u, dl, width)
         if log_adj is not None:  # express levels in nominal (unadjusted) price terms
-            k = math.exp(-log_adj(d, n))
-            st["levels"] = {r: v * k for r, v in st["levels"].items()}
-            st["vs"] = {r: p / st["levels"][r] - 1.0 for r in R_LEVELS}
+            _units(st, a)
         hist.append(st)
     for i, s in enumerate(hist):
         s["delta_4w"] = (s["risk_smooth"] - hist[i - DELTA_SESSIONS]["risk_smooth"]
@@ -620,15 +726,19 @@ def modern_row(sym: str, fred_col: dict[str, float] | None, rh_first: str, asof:
 
 
 # ---------------------------------------------------------------------------------------
-# Dividend sensitivity
+# Dividends: actual (official since 2026-12-12) and assumed (legacy sensitivity)
 # ---------------------------------------------------------------------------------------
 
-def _div_discrete(sym: str, series: list[tuple[str, float]], asof: str):
-    """Forward total-return adjustment from assumed discrete ex-dates (<= asof)."""
+def _div_discrete(sym: str, series: list[tuple[str, float]], asof: str,
+                  events: list[tuple[str, float]] | None = None):
+    """Forward total-return adjustment from discrete ex-dates (seed < ex <= asof):
+    adj(d) = sum over ex <= d of -ln(1 - amount / close of the cached session before ex).
+    events=None uses the assumed DIV_EVENTS (legacy sensitivity); otherwise the dividends
+    actually paid (official convention, see actual_div_adjust)."""
     dates = [d for d, _ in series]
     closes = dict(series)
     cum: list[tuple[str, float]] = []
-    for ex, amt in DIV_EVENTS[sym]:
+    for ex, amt in (DIV_EVENTS[sym] if events is None else events):
         if SEED_DATE < ex <= asof:
             prev = max(d for d in dates if d < ex)
             cum.append((ex, -math.log(1.0 - amt / closes[prev])))
@@ -636,6 +746,135 @@ def _div_discrete(sym: str, series: list[tuple[str, float]], asof: str):
     def adj(d: str, n: int) -> float:
         return sum(v for ex, v in cum if d >= ex)
     return adj
+
+
+def _is_iso(s: str) -> bool:
+    try:
+        return dt.date.fromisoformat(s).isoformat() == s
+    except ValueError:
+        return False
+
+
+def load_dividends(path: str, through: str) -> dict:
+    """Read and validate a tools/dividends.py CSV (symbol,ex_date,amount,prev_close,factor,source).
+    Every row is checked; only SPY/QQQ/IWM rows are used here. `through` is the last session the
+    file covers (the last row of the split/all bars it was built from)."""
+    if not _is_iso(through or ""):
+        raise Refuse(f"--dividends-through must be a YYYY-MM-DD date, got {through!r}")
+    try:
+        with open(path, "rb") as fh:
+            blob = fh.read()
+    except OSError as e:
+        raise Refuse(f"cannot read {path}: {e}")
+    try:
+        text = blob.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Refuse(f"{path}: not UTF-8 text")
+    rd = csv.DictReader(io.StringIO(text, newline=""))
+    missing = [c for c in DIV_COLUMNS if c not in (rd.fieldnames or [])]
+    if missing:
+        raise Refuse(f"{path}: missing column(s) {', '.join(missing)}; expected the tools/dividends.py "
+                     f"format {','.join(DIV_COLUMNS)}")
+    rows: dict[str, list[dict]] = {s: [] for s in ETFS}
+    other: dict[str, int] = {}
+    seen: set[tuple[str, str]] = set()
+    for i, rec in enumerate(rd, start=2):
+        sym, ex = (rec.get("symbol") or "").strip(), (rec.get("ex_date") or "").strip()
+        where = f"{path} line {i} ({sym or '?'} {ex or '?'})"
+        if not sym or not _is_iso(ex):
+            raise Refuse(f"{where}: needs a symbol and a YYYY-MM-DD ex_date")
+        if (sym, ex) in seen:
+            raise Refuse(f"{where}: duplicate symbol/ex_date row")
+        seen.add((sym, ex))
+        try:
+            amt, pc, f = (float(rec.get(k) or "") for k in ("amount", "prev_close", "factor"))
+        except ValueError:
+            raise Refuse(f"{where}: amount, prev_close and factor must be numbers")
+        if not (all(math.isfinite(x) for x in (amt, pc, f)) and 0.0 < amt < pc and 0.0 < f < 1.0):
+            raise Refuse(f"{where}: needs 0 < amount < prev_close and 0 < factor < 1")
+        if abs(f - (1.0 - amt / pc)) > DIV_FACTOR_TOL:
+            raise Refuse(f"{where}: factor {f:.12f} != 1 - amount/prev_close {1.0 - amt / pc:.12f}")
+        src = (rec.get("source") or "").strip()
+        if not src:
+            raise Refuse(f"{where}: empty source; every dividend needs its provenance")
+        if ex > through:
+            raise Refuse(f"{where}: ex_date after --dividends-through {through}, so the stated "
+                         "coverage is wrong; use the last session of the bars the file was built from")
+        if sym in rows:
+            rows[sym].append({"ex": ex, "amount": amt, "prev_close": pc, "factor": f,
+                              "source": src})
+        else:
+            other[sym] = other.get(sym, 0) + 1
+    for s in ETFS:
+        rows[s].sort(key=lambda r: r["ex"])
+        if not any(r["ex"] <= SEED_DATE for r in rows[s]):
+            raise Refuse(f"{path}: no {s} ex-date on or before the {SEED_DATE} seed, so the file does "
+                         "not show coverage from before the seed and a post-seed dividend could be "
+                         "missing; rebuild it with tools/dividends.py from bars that start before "
+                         f"{SEED_DATE} (the price caches start 2025-09-02)")
+    return {"path": path, "sha256": hashlib.sha256(blob).hexdigest(), "through": through,
+            "rows": rows, "other": other}
+
+
+def actual_div_adjust(sym: str, series: list[tuple[str, float]], divs: dict, asof: str):
+    """The official adjustment for sym: the file's ex-dates with seed < ex <= asof, each checked
+    against the cache (ex-date is a cached session; prev_close equals the cached close of the
+    session before it, to the cent), applied with the existing _div_discrete arithmetic.
+    Returns (log_adj, used)."""
+    dates = [d for d, _ in series]
+    closes = dict(series)
+    pos = {d: i for i, d in enumerate(dates)}
+    used = []
+    for r in divs["rows"][sym]:
+        ex = r["ex"]
+        if not (SEED_DATE < ex <= asof):
+            continue
+        if pos.get(ex, 0) == 0:
+            raise Refuse(f"{sym} ex-dividend date {ex} from the dividends file is not a cached session "
+                         "with a prior cached session; refusing to adjust around it")
+        prev = dates[pos[ex] - 1]
+        if abs(r["prev_close"] - closes[prev]) > DIV_PREV_CLOSE_TOL:
+            raise Refuse(f"{sym} {ex}: dividends-file prev_close {r['prev_close']:.2f} != cached "
+                         f"{prev} close {closes[prev]:.2f}; the file and the price cache disagree "
+                         "(different fetch or misdated ex-date)")
+        used.append({**r, "prev": prev})
+    return _div_discrete(sym, series, asof, [(u["ex"], u["amount"]) for u in used]), used
+
+
+def adjusted_engines(b: dict, asof: str) -> dict:
+    """Official engines (clean fixture seed) on the actual-dividend-adjusted closes, as-of asof."""
+    dv = b["divs"]
+    if asof > dv["through"]:
+        raise Refuse(f"as-of {asof} is after --dividends-through {dv['through']}: an ex-dividend date "
+                     "after the file's coverage could be missing; rebuild the dividends file with "
+                     "tools/dividends.py through the as-of")
+    eng, used, fn = {}, {}, {}
+    for s in ETFS:
+        fn[s], used[s] = actual_div_adjust(s, b["data"][s], dv, asof)
+        eng[s] = run_engine(s, b["data"][s], "clean", fn[s])
+    cum = {s: fn[s](asof, 0) for s in ETFS}
+    return {"eng": eng, "used": used, "fn": fn, "cum_log": cum,
+            "factor": {s: math.exp(cum[s]) for s in ETFS}, "file": dv}
+
+
+def _confirmed(u: dict) -> bool:
+    """tools/dividends.py marks an issuer-confirmed amount with a '<issuer>:confirmed' item."""
+    return any(x.strip().endswith(":confirmed") for x in u["source"].split(";"))
+
+
+def div_provenance(adj: dict) -> str:
+    """e.g. 'SPY issuer-confirmed; QQQ, IWM single-source' over the events used."""
+    conf = [s for s in ETFS if adj["used"][s] and all(_confirmed(u) for u in adj["used"][s])]
+    rest = [s for s in ETFS if s not in conf and adj["used"][s]]
+    parts = ([f"{', '.join(conf)} issuer-confirmed"] if conf else []) + \
+        ([f"{', '.join(rest)} single-source"] if rest else [])
+    return "; ".join(parts) or "no ex-date after the seed"
+
+
+def _events_txt(adj: dict, s: str) -> str:
+    u = adj["used"][s]
+    return (", ".join(f"{x['ex']} {x['amount']:.6f}" for x in u) if u else "none") + \
+        f" (C {adj['factor'][s]:.6f})"
 
 
 def _div_accrual(sym: str):
@@ -708,15 +947,24 @@ def index_crosscheck(rh: list[tuple[str, float]], fred_col: dict[str, float] | N
             "first": common[0][0] if common else None, "last": common[-1][0] if common else None}
 
 
-def ratio_continuity(data: dict, asof: str, start: str = VALIDATION_DATE) -> dict:
+def ratio_continuity(data: dict, asof: str, start: str = VALIDATION_DATE,
+                     adj: dict | None = None) -> dict:
     """Post-start ETF/index ratio continuity: |ratio_t/ratio_prev - 1| <= RATIO_JUMP_TOL on every
     session, and <= EXDIV_JUMP_TOL on the (assumed) ex-dividend dates, which are reported. A session
     with no index bar is listed as unchecked and the next session is compared across the gap, so a
-    break cannot hide behind a missing bar."""
+    break cannot hide behind a missing bar.
+    adj (official actual-dividend mode): the ETF closes are the adjusted closes P x C(t), the
+    ex-dividend drop disappears, no session is exempt (every one is held to RATIO_JUMP_TOL), and
+    the actual ex-dates are reported with their adjusted and raw-close changes (exdiv_adj)."""
     out = {}
     for etf, ix in (("SPY", "SPX"), ("QQQ", "NDX")):
         e, i = dict(data[etf]), dict(data[ix])
         exd = {ex for ex, _ in DIV_EVENTS[etf]}
+        raw, actual, exdiv, prev_raw = e, set(), [], None
+        if adj is not None:
+            f = adj["fn"][etf]
+            e = {d: c * math.exp(f(d, 0)) for d, c in raw.items()}
+            exd, actual = set(), {u["ex"] for u in adj["used"][etf]}
         jumps, exempt, unchecked, mx, prev, n = [], [], [], 0.0, None, 0
         for d in [d for d, _ in data[etf] if start <= d <= asof]:
             if d not in i:
@@ -734,10 +982,14 @@ def ratio_continuity(data: dict, asof: str, start: str = VALIDATION_DATE) -> dic
                     mx = max(mx, abs(ch))
                     if abs(ch) > RATIO_JUMP_TOL:
                         jumps.append((d, ch))
+                if d in actual:
+                    exdiv.append((d, ch, (raw[d] / i[d]) / prev_raw - 1.0))
             prev = r
+            prev_raw = raw[d] / i[d]
         out[etf] = {"index": ix, "n": n, "max": mx, "jumps": jumps, "exempt": exempt,
-                    "unchecked": unchecked}
+                    "unchecked": unchecked, "exdiv_adj": exdiv}
     out["ok"] = all(not out[k]["jumps"] and not out[k]["unchecked"] for k in ("SPY", "QQQ"))
+    out["adjusted"] = adj is not None
     return out
 
 
@@ -784,7 +1036,14 @@ def missing_sessions(asof: str, now_ct: dt.datetime) -> list[str]:
 
 def build(cache: str, drop_incomplete: bool = False, fred_vix: str | None = None,
           fred_vix3m: str | None = None, now_ct: dt.datetime | None = None,
-          allow_gaps: bool = False, fred_idx: str | None = None) -> dict:
+          allow_gaps: bool = False, fred_idx: str | None = None,
+          dividends: str | None = None, dividends_through: str | None = None) -> dict:
+    """dividends/dividends_through: the official actual-dividend convention (approved
+    2026-12-12); without them the legacy raw-close mode runs."""
+    if bool(dividends) != bool(dividends_through):
+        raise Refuse("--dividends and --dividends-through go together: give the tools/dividends.py "
+                     "CSV and the last session of the bars it was built from")
+    divs = load_dividends(dividends, dividends_through) if dividends else None
     now_ct = now_ct or chicago_now()
     data, issues, flags, intraday, gaps = {}, [], [], [], {}
     for s in SERIES:
@@ -819,7 +1078,7 @@ def build(cache: str, drop_incomplete: bool = False, fred_vix: str | None = None
     return {"data": data, "eng": eng, "asof": dates["SPY"][-1], "issues": issues,
             "flags": flags, "intraday": intraday, "gaps": gaps, "etf_gaps": etf_gaps,
             "allow_gaps": allow_gaps, "now_ct": now_ct, "fred_idx": fi,
-            "fred_vix": load_fred(fred_vix), "fred_vix3m": load_fred(fred_vix3m)}
+            "fred_vix": load_fred(fred_vix), "fred_vix3m": load_fred(fred_vix3m), "divs": divs}
 
 
 def compare(st: dict, ref: dict, tol: dict) -> tuple[list[dict], bool]:
@@ -916,17 +1175,26 @@ def confidence(rs: dict) -> tuple[int, list[tuple[int, str]]]:
     # Structural to this engine: the uploaded full ETF histories are not an input.
     d.append((6, f"ETF dev bands fixed at {SEED_DATE} uploaded-history calibration, not "
                  "recomputed (uploaded histories not supplied)"))
-    dv = rs["div"]
-    adj = min(8, 2 + math.ceil(1000 * dv["max_shift"] - 1e-9))
-    d.append((adj, f"raw (non-dividend-adjusted) closes on an adjusted base: composite "
-                   f"{dv['comp_lo']:.4f}-{dv['comp_hi']:.4f} if adjusted (assumed dividends), "
-                   f"SPY r0.9 {_rng(dv['spy_r09_lo'], dv['spy_r09_hi'])}"))
+    ad = rs.get("adj")
+    if ad is None:  # legacy raw-close mode; the official convention removes this deduction
+        dv = rs["div"]
+        adj = min(8, 2 + math.ceil(1000 * dv["max_shift"] - 1e-9))
+        d.append((adj, f"raw (non-dividend-adjusted) closes on an adjusted base: composite "
+                       f"{dv['comp_lo']:.4f}-{dv['comp_hi']:.4f} if adjusted (assumed dividends), "
+                       f"SPY r0.9 {_rng(dv['spy_r09_lo'], dv['spy_r09_hi'])}"))
     ix, rc = rs["idxx"], rs["ratio"]
     idx_ok = all(ix[s]["available"] and not ix[s]["bad"] for s in ("SPX", "NDX"))
     if idx_ok and rc["ok"]:
-        d.append((1, "ETF closes single-provider (Robinhood, no independent ETF close source); "
-                     "SPX/NDX closes agree with FRED and post-"
-                     f"{VALIDATION_DATE} SPY/SPX, QQQ/NDX ratios are continuous"))
+        if ad is None:
+            d.append((1, "ETF closes single-provider (Robinhood, no independent ETF close source); "
+                         "SPX/NDX closes agree with FRED and post-"
+                         f"{VALIDATION_DATE} SPY/SPX, QQQ/NDX ratios are continuous"))
+        else:
+            d.append((1, "ETF closes and dividend amounts single-provider (Robinhood closes, no "
+                         "independent ETF close source; dividends from its split vs split+dividend "
+                         f"bars via tools/dividends.py, {div_provenance(ad)}); SPX/NDX closes agree "
+                         f"with FRED and post-{VALIDATION_DATE} SPY/SPX, QQQ/NDX ratios on the "
+                         "adjusted closes are continuous"))
     else:
         why = []
         for s in ("SPX", "NDX"):
@@ -936,7 +1204,9 @@ def confidence(rs: dict) -> tuple[int, list[tuple[int, str]]]:
                 why.append(f"{s} {len(ix[s]['bad'])} close(s) disagree with FRED")
         if not rc["ok"]:
             why.append("ETF/index ratio continuity breaks")
-        d.append((2, "ETF/index closes single-provider (Robinhood): " + "; ".join(why)))
+        d.append((2, ("ETF/index closes single-provider (Robinhood): " if ad is None else
+                      "ETF/index closes and dividend amounts single-provider (Robinhood; "
+                      f"{div_provenance(ad)}): ") + "; ".join(why)))
     vx = rs["vixx"]
     if not vx["available"]:
         d.append((1, "VIX bars not cross-checked against FRED VIXCLS"))
@@ -1051,6 +1321,19 @@ def packet(rs: dict) -> str:
     iwm_dir = ("small-cap extension narrowing" if (I["delta_4w"] or 0) < -0.01 else
                "small-cap extension broadening" if (I["delta_4w"] or 0) > 0.01 else
                "small-cap extension steady")
+    ad = rs.get("adj")
+
+    def eq(x, r):
+        """Level text. Official convention: the raw-price equivalent, with the adjusted level."""
+        return (f"{x['levels'][r]:.2f}" if ad is None else
+                f"{x['levels'][r]:.2f} (raw-price equivalent of {x['levels_adj'][r]:.2f} adjusted)")
+
+    def tp(x, r):
+        """Trigger price with the move from spot (and, officially, the adjusted level)."""
+        return (f"{x['levels'][r]:.2f} ({dist(x, r):+.2f}%)" if ad is None else
+                f"{x['levels'][r]:.2f} ({dist(x, r):+.2f}%; raw-price equivalent of "
+                f"{x['levels_adj'][r]:.2f} adjusted)")
+
     L = ["SUPERVISOR PACKET (COPY/PASTE)"]
     ban = validation_banner(rs)
     if ban:
@@ -1062,38 +1345,55 @@ def packet(rs: dict) -> str:
           f"CONFIDENCE_0_100: {conf}", "TOP_3_DRIVERS:"]
     L.append(f"- SPY risk_smooth {S['risk_smooth']:.4f} (d4w {S['delta_4w']:+.4f}), risk_raw "
              f"{S['risk_raw']:.4f}; spot {S['spot']:.2f} is {100 * S['vs'][0.9]:+.2f}% vs r0.9 "
-             f"{S['levels'][0.9]:.2f}, {zone(S)}; 60% of the score.")
+             f"{eq(S, 0.9)}, {zone(S)}; 60% of the score.")
     L.append(f"- QQQ risk_smooth {Q['risk_smooth']:.4f} (d4w {Q['delta_4w']:+.4f}), risk_raw "
              f"{Q['risk_raw']:.4f}; spot {Q['spot']:.2f} {100 * Q['vs'][0.9]:+.2f}% vs r0.9 "
-             f"{Q['levels'][0.9]:.2f}, {zone(Q)}"
+             f"{eq(Q, 0.9)}, {zone(Q)}"
              + ("; nearest canonical asset to initial de-extension." if nearest == "QQQ"
                 else "."))
     L.append(f"- IWM (diagnostic, 0% weight) risk_smooth {I['risk_smooth']:.4f} (d4w "
              f"{I['delta_4w']:+.4f}); spot {I['spot']:.2f} {100 * I['vs'][0.9]:+.2f}% vs r0.9 "
              f"{I['levels'][0.9]:.2f}, {100 * I['vs'][0.8]:+.2f}% vs r0.8 "
-             f"{I['levels'][0.8]:.2f}; {iwm_dir}.")
+             f"{I['levels'][0.8]:.2f}"
+             + ("" if ad is None else " (raw-price equivalents)") + f"; {iwm_dir}.")
     L.append("CHANGE_MY_MIND (TRIGGERS):")
-    L.append(f"- Initial de-extension only (not cheap): SPY close below r0.9 {S['levels'][0.9]:.2f} "
-             f"({dist(S, 0.9):+.2f}%; assumed dividend-adjustment offset "
-             f"{_rng(dv['spy_r09_lo'], dv['spy_r09_hi'])} on that level) with SPY risk_smooth "
-             f"<0.95, and QQQ below r0.9 {Q['levels'][0.9]:.2f} ({dist(Q, 0.9):+.2f}%) with QQQ "
-             "risk_smooth <0.90.")
-    L.append(f"- Toward 0.75x review: SPY near/below r0.8 {S['levels'][0.8]:.2f} ({dist(S, 0.8):+.2f}%) "
-             f"or QQQ near/below r0.8 {Q['levels'][0.8]:.2f} ({dist(Q, 0.8):+.2f}%) with that "
+    if ad is None:
+        L.append(f"- Initial de-extension only (not cheap): SPY close below r0.9 {S['levels'][0.9]:.2f} "
+                 f"({dist(S, 0.9):+.2f}%; assumed dividend-adjustment offset "
+                 f"{_rng(dv['spy_r09_lo'], dv['spy_r09_hi'])} on that level) with SPY risk_smooth "
+                 f"<0.95, and QQQ below r0.9 {Q['levels'][0.9]:.2f} ({dist(Q, 0.9):+.2f}%) with QQQ "
+                 "risk_smooth <0.90.")
+    else:
+        L.append(f"- Initial de-extension only (not cheap): SPY close below r0.9 {tp(S, 0.9)} with "
+                 f"SPY risk_smooth <0.95, and QQQ below r0.9 {tp(Q, 0.9)} with QQQ risk_smooth "
+                 "<0.90.")
+    L.append(f"- Toward 0.75x review: SPY near/below r0.8 {tp(S, 0.8)} "
+             f"or QQQ near/below r0.8 {tp(Q, 0.8)} with that "
              f"asset's risk_raw <=0.80, risk_smooth falling, composite below 0.95; credit orderly.")
     lead = (f"composite {comp:.4f} is already >=0.95" if comp >= 0.95
             else f"composite {comp:.4f} back at/above 0.95")
     L.append(f"- Toward 0.50x or below: {lead}; escalates if SPY and QQQ both hold above r0.9 "
-             f"({S['levels'][0.9]:.2f}/{Q['levels'][0.9]:.2f}) with flat/rising risk_smooth, or "
+             f"({'' if ad is None else 'raw-price equivalents '}"
+             f"{S['levels'][0.9]:.2f}/{Q['levels'][0.9]:.2f}) with flat/rising risk_smooth, or "
              f"a VIX shock coincides with credit widening (Liquidity module).")
     L.append("KEY_METRICS:")
     L.append(f"- ETF_composite_risk={comp:.4f} {A}")
     for sym, x in (("SPY", S), ("QQQ", Q), ("IWM", I)):
-        L.append(f"- {sym}_spot={x['spot']:.2f} {A}")
+        if ad is None:
+            L.append(f"- {sym}_spot={x['spot']:.2f} {A}")
+        else:
+            L.append(f"- {sym}_spot={x['spot']:.2f} (traded close) {A}")
+            L.append(f"- {sym}_spot_adjusted={x['spot_adj']:.2f} (adjusted units: traded close x "
+                     f"cumulative dividend factor {ad['factor'][sym]:.6f} since {SEED_DATE}) {A}")
         L.append(f"- {sym}_risk_raw={x['risk_raw']:.4f} {A}")
         L.append(f"- {sym}_risk_smooth={x['risk_smooth']:.4f} {A}")
         for r in R_LEVELS:
-            L.append(f"- {sym}_price_at_r{r}={x['levels'][r]:.2f} {A}")
+            L.append(f"- {sym}_price_at_r{r}={x['levels'][r]:.2f}"
+                     + ("" if ad is None else " (raw-price equivalent)") + f" {A}")
+        if ad is not None:
+            for r in R_LEVELS:
+                L.append(f"- {sym}_price_at_r{r}_adjusted={x['levels_adj'][r]:.2f} (adjusted "
+                         f"units) {A}")
     for sym in ("SPX", "NDX"):
         i, m = idx[sym], rs["modern"][sym]
         a = f"({i['date']} close)"
@@ -1147,11 +1447,29 @@ GOVERNANCE_NOTE = (
 
 def notes(rs: dict) -> list[str]:
     asof, v, dv, ts, vx = rs["asof"], rs["val"], rs["div"], rs["ts"], rs["vixx"]
-    out = [GOVERNANCE_NOTE]
+    ad = rs.get("adj")
+    out = [GOVERNANCE_NOTE if ad is None else GOVERNANCE_NOTE_ADJ]
     if not v["ok"]:
         out.append(f"VALIDATION FAILED vs {VALIDATION_DATE} lineage: " + "; ".join(v["failed"])
                    + (". Released only because --allow-unvalidated was given."
                       if rs.get("allow_unvalidated") else "."))
+    if ad is not None:
+        fl = ad["file"]
+        out.append(
+            f"Price convention (official since {DIV_APPROVED}): split-adjusted Robinhood closes after "
+            f"the {SEED_DATE} seed adjusted for the dividends actually paid, discrete forward total "
+            "return ln P + sum of -ln(1 - D/P(prev)) over ex-dates after the seed through the as-of; "
+            f"dividends file {os.path.basename(fl['path'])} (sha256 {fl['sha256'][:12]}, through "
+            f"{fl['through']}; tools/dividends.py, Robinhood split vs split+dividend day bars); "
+            "ex-dates used: " + "; ".join(f"{s} {_events_txt(ad, s)}" for s in ETFS)
+            + f"; {div_provenance(ad)}.")
+        out.append(
+            "Units: SPY/QQQ/IWM r-levels in the template keys, triggers, CSV and snapshot are "
+            "raw-price equivalents (adjusted level / C at the as-of, the same as a series "
+            "back-adjusted to the as-of) and compare with traded closes; *_adjusted keys are engine "
+            "units; risk values do not depend on the units. From each later ex-dividend date the "
+            "raw-price equivalents sit lower by that dividend's factor (about 0.25% for SPY), with "
+            "no change in risk.")
     out.append(f"Fixed bands: ETF dev_low/dev_high held at the uploaded-history {SEED_DATE} "
                "fixtures; not recomputed (uploaded histories not supplied to this run). Not a "
                "fresh full-history ETF recomputation.")
@@ -1170,36 +1488,57 @@ def notes(rs: dict) -> list[str]:
         gap = "failing: " + "; ".join(f for f in v["failed"] if not f.startswith("re-anch"))
         verdict = "FAIL"
     out.append(
-        f"Lineage vs {VALIDATION_DATE} agent of record (clean seed): composite "
-        f"{v['c_clean']:.6f} vs published {VALIDATION_0917['composite']} "
+        f"Lineage vs {VALIDATION_DATE} agent of record (clean seed"
+        + ("" if ad is None else ", raw-close engine: the agent of record's convention; the official "
+                                 "engine differs only by the dividend adjustment")
+        + f"): composite {v['c_clean']:.6f} vs published {VALIDATION_0917['composite']} "
         f"({v['c_clean'] - VALIDATION_0917['composite']:+.4f}), SCORE "
         f"{score(v['c_clean'])} vs {VALIDATION_0917['score']}; {gap} -> {verdict} "
         f"(composite +-{LINEAGE_TOL['composite']}, r-levels +-{100 * LINEAGE_TOL['price_rel']:.1f}%, "
         f"gap pinned +-{100 * DOCUMENTED_GAP['price']['SPY'][1]:.2f}%).")
     out.append(
-        f"Re-anchored lineage engine ({REANCHOR_DATE} published state): {VALIDATION_DATE} "
+        f"Re-anchored lineage engine ({REANCHOR_DATE} published state"
+        + ("" if ad is None else ", raw closes") + f"): {VALIDATION_DATE} "
         f"composite {v['c_re']:.6f} ({'reproduces' if v['re_ok'] else 'does NOT reproduce'} "
         f"published {VALIDATION_0917['composite']}); sensitivity only, not official.")
     cr = rs["chg"]
     out.append(
-        f"Change since {VALIDATION_DATE} (same engine each, never across engines): clean seed "
-        f"composite {cr['clean'][0]:.6f} -> {cr['clean'][1]:.6f} "
+        f"Change since {VALIDATION_DATE} (same engine each, never across engines): "
+        + ("clean seed" if ad is None else "official adjusted clean seed")
+        + f" composite {cr['clean'][0]:.6f} -> {cr['clean'][1]:.6f} "
         f"({cr['clean'][1] - cr['clean'][0]:+.6f}), SCORE {score(cr['clean'][0])}->"
-        f"{score(cr['clean'][1])}; re-anchored {cr['re'][0]:.6f} -> {cr['re'][1]:.6f} "
+        f"{score(cr['clean'][1])}; "
+        + ("" if ad is None else
+           f"raw-close comparator {cr['raw'][0]:.6f} -> {cr['raw'][1]:.6f} "
+           f"({cr['raw'][1] - cr['raw'][0]:+.6f}), SCORE {score(cr['raw'][0])}->"
+           f"{score(cr['raw'][1])}; ")
+        + ("re-anchored" if ad is None else "re-anchored (raw closes)")
+        + f" {cr['re'][0]:.6f} -> {cr['re'][1]:.6f} "
         f"({cr['re'][1] - cr['re'][0]:+.6f}), SCORE {score(cr['re'][0])}->{score(cr['re'][1])}"
         + (f"; VIX risk_smooth {cr['vix'][0]:.4f} -> {cr['vix'][1]:.4f} "
            f"({cr['vix'][1] - cr['vix'][0]:+.4f})" if cr["vix"] else "") + ".")
-    out.append(
-        f"Prices: raw split-adjusted, NOT dividend-adjusted ETF closes after {SEED_DATE} on an "
-        "adjusted base (disclosed spec failure mode). Approx. dividend adjustment (assumed "
-        f"amounts/yields) lifts composite to {dv['comp_lo']:.4f}-{dv['comp_hi']:.4f} "
-        f"(+{dv['comp_lo'] - rs['comp']:.4f}..+{dv['comp_hi'] - rs['comp']:.4f}), SCORE "
-        f"{'/'.join(map(str, dv['scores']))}.")
-    out.append(
-        f"Trigger-price offset from adjustedness (assumed dividends): SPY r0.9 "
-        f"{rs['st']['SPY']['levels'][0.9]:.2f} {_rng(dv['spy_r09_lo'], dv['spy_r09_hi'])}, QQQ "
-        f"r0.9 {rs['st']['QQQ']['levels'][0.9]:.2f} "
-        f"{_rng(dv['qqq_r09_lo'], dv['qqq_r09_hi'])} if dividend-adjusted.")
+    if ad is None:
+        out.append(
+            f"Prices: raw split-adjusted, NOT dividend-adjusted ETF closes after {SEED_DATE} on an "
+            "adjusted base (disclosed spec failure mode). Approx. dividend adjustment (assumed "
+            f"amounts/yields) lifts composite to {dv['comp_lo']:.4f}-{dv['comp_hi']:.4f} "
+            f"(+{dv['comp_lo'] - rs['comp']:.4f}..+{dv['comp_hi'] - rs['comp']:.4f}), SCORE "
+            f"{'/'.join(map(str, dv['scores']))}.")
+        out.append(
+            f"Trigger-price offset from adjustedness (assumed dividends): SPY r0.9 "
+            f"{rs['st']['SPY']['levels'][0.9]:.2f} {_rng(dv['spy_r09_lo'], dv['spy_r09_hi'])}, QQQ "
+            f"r0.9 {rs['st']['QQQ']['levels'][0.9]:.2f} "
+            f"{_rng(dv['qqq_r09_lo'], dv['qqq_r09_hi'])} if dividend-adjusted.")
+    else:
+        rw, sa = rs["st_raw"], rs["st"]
+        out.append(
+            f"Raw-close comparator (the convention before {DIV_APPROVED}, not official): composite "
+            f"{rs['comp_raw']:.6f}, SCORE {score(rs['comp_raw'])}, vs official {rs['comp']:.6f} "
+            f"({rs['comp'] - rs['comp_raw']:+.6f}); SPY/QQQ risk_smooth "
+            f"{rw['SPY']['risk_smooth']:.4f}/{rw['QQQ']['risk_smooth']:.4f} raw vs "
+            f"{sa['SPY']['risk_smooth']:.4f}/{sa['QQQ']['risk_smooth']:.4f} adjusted; r0.9 on raw "
+            f"closes SPY {rw['SPY']['levels'][0.9]:.2f}, QQQ {rw['QQQ']['levels'][0.9]:.2f} vs "
+            f"raw-price equivalents {sa['SPY']['levels'][0.9]:.2f}, {sa['QQQ']['levels'][0.9]:.2f}.")
     ms = rs["missing_sessions"]
     stale = (f"{len(ms)} completed session(s) not in cache ({', '.join(ms)}) per America/"
              f"Chicago clock {rs['now_ct']:%Y-%m-%d %H:%M}" if ms else
@@ -1279,7 +1618,14 @@ def notes(rs: dict) -> list[str]:
     rparts = []
     for etf in ("SPY", "QQQ"):
         x = rc[etf]
-        t = (f"{etf}/{x['index']} {x['n']} sessions, max non-ex-div jump {100 * x['max']:.3f}%")
+        if ad is None:
+            t = (f"{etf}/{x['index']} {x['n']} sessions, max non-ex-div jump {100 * x['max']:.3f}%")
+        else:
+            t = (f"{etf}/{x['index']} {x['n']} sessions, max jump {100 * x['max']:.3f}%")
+            if x["exdiv_adj"]:
+                t += " (actual ex-dates: " + ", ".join(
+                    f"{d} {100 * c:+.3f}% adjusted, {100 * cr_:+.3f}% on raw closes"
+                    for d, c, cr_ in x["exdiv_adj"]) + ")"
         if x["exempt"]:
             t += " (ex-div, 1.0% bound, assumed dates: " + ", ".join(
                 f"{d} {100 * c:+.3f}%" for d, c in x["exempt"]) + ")"
@@ -1288,9 +1634,16 @@ def notes(rs: dict) -> list[str]:
         if x["unchecked"]:
             t += "; unchecked (index bar missing) " + ", ".join(x["unchecked"])
         rparts.append(t)
-    out.append(f"Ratio continuity after {VALIDATION_DATE} (tol {100 * RATIO_JUMP_TOL:.1f}%/session, "
-               f"Robinhood SPX/NDX caches): " + "; ".join(rparts)
-               + (" -> PASS." if rc["ok"] else " -> FAIL (confidence deducted)."))
+    if ad is None:
+        out.append(f"Ratio continuity after {VALIDATION_DATE} (tol {100 * RATIO_JUMP_TOL:.1f}%/session, "
+                   f"Robinhood SPX/NDX caches): " + "; ".join(rparts)
+                   + (" -> PASS." if rc["ok"] else " -> FAIL (confidence deducted)."))
+    else:
+        out.append(f"Ratio continuity after {VALIDATION_DATE} on the actual-dividend-adjusted ETF "
+                   f"closes (tol {100 * RATIO_JUMP_TOL:.1f}%/session on every session, ex-dates "
+                   "included: the ex-dividend drop is removed, so no session is exempt; Robinhood "
+                   "SPX/NDX caches): " + "; ".join(rparts)
+                   + (" -> PASS." if rc["ok"] else " -> FAIL (confidence deducted)."))
     if ts["available"]:
         out.append(f"VIX/VIX3M {ts['ratio']:.3f} ({ts['vix']:.2f}/{ts['vix3m']:.2f}, {ts['date']}) "
                    "is context only, not in the score; contango with low VIX is complacency, "
@@ -1321,7 +1674,11 @@ def notes(rs: dict) -> list[str]:
 
 def run_state(b: dict, asof: str | None, allow_unvalidated: bool = False) -> dict:
     asof = asof or b["asof"]
-    st = {s: at(b["eng"][s], asof) for s in ETFS}
+    st_raw = {s: at(b["eng"][s], asof) for s in ETFS}
+    # Official convention since 2026-12-12: the actual-dividend-adjusted engines. Legacy mode
+    # (no --dividends) keeps the raw-close engine and is byte-identical to the earlier tool.
+    adj = adjusted_engines(b, asof) if b.get("divs") else None
+    st = st_raw if adj is None else {s: at(adj["eng"][s], asof) for s in ETFS}
     comp = composite(st)
     idx = {}
     for s in ("SPX", "NDX", "VIX"):
@@ -1344,13 +1701,20 @@ def run_state(b: dict, asof: str | None, allow_unvalidated: bool = False) -> dic
            "vix": ((vix["prior"]["risk_smooth"], vix["st"]["risk_smooth"])
                    if vix["available"] and vix["prior"] else None),
            "etf": {s: (val["clean"][s]["risk_smooth"], st[s]["risk_smooth"]) for s in ETFS}}
+    if adj is not None:  # same engine per row: the adjusted engine's own 2026-09-17 state
+        pri = {s: at(adj["eng"][s], VALIDATION_DATE) for s in ETFS}
+        chg["clean"] = (composite(pri), comp)
+        chg["etf"] = {s: (pri[s]["risk_smooth"], st[s]["risk_smooth"]) for s in ETFS}
+        chg["raw"] = (val["c_clean"], composite(st_raw))
     return {"asof": asof, "st": st, "comp": comp, "score": score(comp), "idx": idx,
             "seam": seam, "seam_ok": seam_ok, "val": val,
-            "div": dividend_sensitivity(b["data"], asof, st), "c_re_now": composite(re_now),
+            "div": dividend_sensitivity(b["data"], asof, st) if adj is None else None,
+            "c_re_now": composite(re_now), "adj": adj, "st_raw": st_raw,
+            "comp_raw": composite(st_raw),
             "chg": chg, "vix": vix, "modern": modern,
             "idxx": {s: index_crosscheck(b["data"][s], fi.get(s), asof) for s in ("SPX", "NDX")},
             "fred_idx_path": fi["path"],
-            "ratio": ratio_continuity(b["data"], asof),
+            "ratio": ratio_continuity(b["data"], asof, adj=adj),
             "ts": term_structure(b["fred_vix"], b["fred_vix3m"], asof),
             "vixx": vix_crosscheck(b["data"]["VIX"], b["fred_vix"], asof,
                                    [d for d, _ in b["data"]["SPY"]]),
@@ -1372,12 +1736,25 @@ def report(b: dict, asof_override: str | None = None, extra: tuple[str, dict] | 
            allow_unvalidated: bool = False) -> tuple[str, dict]:
     rs = run_state(b, asof_override, allow_unvalidated)
     st, idx, asof, comp, sc, v = rs["st"], rs["idx"], rs["asof"], rs["comp"], rs["score"], rs["val"]
+    ad = rs["adj"]
     out = []
     for ban in (validation_banner(rs), continuity_banner(rs)):
         if ban:
             out += [ban, ""]
     out += [f"QuantRisk - as of {asof} close (last completed session in cache)",
-            f"Method: {ETF_METHOD}", "",
+            f"Method: {ETF_METHOD if ad is None else ETF_METHOD_ADJ}"]
+    if ad is not None:
+        fl = ad["file"]
+        out.append(f"Dividends actually paid (official convention since {DIV_APPROVED}): {fl['path']} "
+                   f"sha256 {fl['sha256']} through {fl['through']}; ex-dates after {SEED_DATE} "
+                   f"through {asof}: " + "; ".join(f"{s} {_events_txt(ad, s)}" for s in ETFS)
+                   + f"; {div_provenance(ad)}"
+                   + (f"; other symbols in the file ignored here: "
+                      + ", ".join(f"{k} {n}" for k, n in sorted(fl["other"].items()))
+                      if fl["other"] else "") + ".")
+        out.append("ETF rows: Spot = traded close; p@r = raw-price equivalents (adjusted level / C); "
+                   "adjusted units in the block below the composite.")
+    out += ["",
             "| Asset | As-of | Spot | risk_raw | risk_smooth | delta_4w | p@r0.2 | p@r0.5 | "
             "p@r0.8 | p@r0.9 | Spot vs r0.2 | Spot vs r0.5 | Spot vs r0.8 | Spot vs r0.9 | "
             "History/Method |"]
@@ -1390,7 +1767,10 @@ def report(b: dict, asof_override: str | None = None, extra: tuple[str, dict] | 
             out.append(f"| {s} | {i['date']} | {i['spot']:.2f} | " + " | ".join(["N/A"] * 11)
                        + f" | {m['reason']} |")
     for s in ETFS:
-        out.append(_row_txt(s, st[s], "fixed-band continuation (official inputs SPY/QQQ)"))
+        out.append(_row_txt(s, st[s], "fixed-band continuation (official inputs SPY/QQQ)"
+                            if ad is None else
+                            "fixed-band continuation on actual-dividend-adjusted closes (official "
+                            "inputs SPY/QQQ); p@r raw-price equivalents"))
     vr = rs["vix"]
     if vr["available"]:
         out.append(_row_txt("VIX", vr["st"], vr["method"]))
@@ -1401,18 +1781,36 @@ def report(b: dict, asof_override: str | None = None, extra: tuple[str, dict] | 
     out.append("")
     out.append(f"ETF_composite_risk = 0.60*{st['SPY']['risk_smooth']:.6f} + "
                f"0.40*{st['QQQ']['risk_smooth']:.6f} = {comp:.6f}  -> SCORE {sc}")
+    if ad is not None:
+        out.append("")
+        out.append(f"Adjusted units (engine; forward total return from {SEED_DATE}, C = cumulative "
+                   "dividend factor at the as-of; raw-price equivalent = adjusted / C):")
+        out.append("| Asset | C | Spot adjusted | p@r0.2 adj | p@r0.5 adj | p@r0.8 adj | "
+                   "p@r0.9 adj | ex-dates used |")
+        for s in ETFS:
+            x = st[s]
+            out.append(f"| {s} | {ad['factor'][s]:.6f} | {x['spot_adj']:.2f} | "
+                       + " | ".join(f"{x['levels_adj'][r]:.2f}" for r in R_LEVELS) + " | "
+                       + (", ".join(f"{u['ex']} {u['amount']:.6f}" for u in ad["used"][s])
+                          or "none") + " |")
     out.append("")
     cr = rs["chg"]
+    eng = "clean seed" if ad is None else "clean seed, adjusted"
     out.append(f"Current vs prior ({VALIDATION_DATE}), same engine per row:")
     out.append("| Item | Engine | Prior | Current | Change |")
-    out.append(f"| Quant score | clean seed | {score(cr['clean'][0])} | {score(cr['clean'][1])} | "
+    out.append(f"| Quant score | {eng} | {score(cr['clean'][0])} | {score(cr['clean'][1])} | "
                f"{score(cr['clean'][1]) - score(cr['clean'][0]):+d} |")
     for s in ETFS:
         p, c = cr["etf"][s]
-        out.append(f"| {s} risk_smooth | clean seed | {p:.4f} | {c:.4f} | {c - p:+.4f} |")
-    out.append(f"| ETF composite | clean seed | {cr['clean'][0]:.6f} | {cr['clean'][1]:.6f} | "
+        out.append(f"| {s} risk_smooth | {eng} | {p:.4f} | {c:.4f} | {c - p:+.4f} |")
+    out.append(f"| ETF composite | {eng} | {cr['clean'][0]:.6f} | {cr['clean'][1]:.6f} | "
                f"{cr['clean'][1] - cr['clean'][0]:+.6f} |")
-    out.append(f"| ETF composite | re-anchored ({REANCHOR_DATE}) | {cr['re'][0]:.6f} | "
+    if ad is not None:
+        out.append(f"| ETF composite | clean seed, raw closes (comparator) | {cr['raw'][0]:.6f} | "
+                   f"{cr['raw'][1]:.6f} | {cr['raw'][1] - cr['raw'][0]:+.6f} |")
+    out.append(f"| ETF composite | re-anchored ({REANCHOR_DATE})"
+               + ("" if ad is None else ", raw closes")
+               + f" | {cr['re'][0]:.6f} | "
                f"{cr['re'][1]:.6f} | {cr['re'][1] - cr['re'][0]:+.6f} |")
     if cr["vix"]:
         out.append(f"| VIX risk_smooth | full-history | {cr['vix'][0]:.4f} | {cr['vix'][1]:.4f} | "
@@ -1425,13 +1823,23 @@ def report(b: dict, asof_override: str | None = None, extra: tuple[str, dict] | 
     ts = rs["ts"]
     out.append("VIX/VIX3M: " + (f"{ts['ratio']:.4f} ({ts['date']})" if ts["available"]
                                 else f"N/A ({ts['reason']})"))
-    dvv = rs["div"]["variants"]
-    out.append("Dividend sensitivity (assumed): " + "; ".join(
-        f"{k} composite {x['composite']:.6f} SCORE {x['score']} SPY r0.9 {100 * x['r09']['SPY']:+.2f}%"
-        for k, x in dvv.items()))
+    if ad is None:
+        dvv = rs["div"]["variants"]
+        out.append("Dividend sensitivity (assumed): " + "; ".join(
+            f"{k} composite {x['composite']:.6f} SCORE {x['score']} SPY r0.9 {100 * x['r09']['SPY']:+.2f}%"
+            for k, x in dvv.items()))
+    else:
+        rw = rs["st_raw"]
+        out.append(f"Raw-close comparator (the convention before {DIV_APPROVED}, not official): composite "
+                   f"{rs['comp_raw']:.6f} SCORE {score(rs['comp_raw'])} (official adjusted minus raw "
+                   f"{comp - rs['comp_raw']:+.6f}); " + "; ".join(
+                       f"{s} risk_smooth {rw[s]['risk_smooth']:.4f} raw vs {st[s]['risk_smooth']:.4f}, "
+                       f"r0.9 {rw[s]['levels'][0.9]:.2f} raw-close engine vs {st[s]['levels'][0.9]:.2f} "
+                       "raw-price equivalent" for s in ETFS))
     out.append("")
-    out.append(f"Validation vs {VALIDATION_DATE} agent of record, clean seed, documented "
-               f"lineage tolerance: {'PASS' if v['lin_ok'] else 'FAIL'}")
+    out.append(f"Validation vs {VALIDATION_DATE} agent of record, clean seed, "
+               + ("" if ad is None else "raw-close engine (the agent of record's convention), ")
+               + f"documented lineage tolerance: {'PASS' if v['lin_ok'] else 'FAIL'}")
     for r in v["lin_rows"]:
         out.append(f"  {r['field']}: published {r['published']} computed {r['computed']} diff "
                    f"{r['diff']} tol {r['tol']} {'ok' if r['within_tol'] else 'FAIL'}")
@@ -1449,10 +1857,25 @@ def report(b: dict, asof_override: str | None = None, extra: tuple[str, dict] | 
     out.append("")
     if extra:
         ed, ev = extra
-        xs = {s: run_engine(s, b["data"][s] + [(ed, ev[s])])[-1] for s in ETFS}
-        c_x = composite(xs)
-        out.append(f"Close-only sensitivity with {ed} closes (SPY {ev['SPY']}, QQQ {ev['QQQ']}): "
-                   f"composite {c_x:.4f}, SCORE {score(c_x)}; not official.")
+        if ad is None:
+            xs = {s: run_engine(s, b["data"][s] + [(ed, ev[s])])[-1] for s in ETFS}
+            c_x = composite(xs)
+            out.append(f"Close-only sensitivity with {ed} closes (SPY {ev['SPY']}, QQQ {ev['QQQ']}): "
+                       f"composite {c_x:.4f}, SCORE {score(c_x)}; not official.")
+        elif ed > ad["file"]["through"]:
+            out.append(f"Close-only sensitivity with {ed} closes (SPY {ev['SPY']}, QQQ {ev['QQQ']}): "
+                       f"N/A in the actual-dividend convention, {ed} is after --dividends-through "
+                       f"{ad['file']['through']}; not official.")
+        else:
+            xs = {}
+            for s in ETFS:
+                ser = b["data"][s] + [(ed, ev[s])]
+                fn_x, _ = actual_div_adjust(s, ser, ad["file"], ed)
+                xs[s] = run_engine(s, ser, "clean", fn_x)[-1]
+            c_x = composite(xs)
+            out.append(f"Close-only sensitivity with {ed} closes (SPY {ev['SPY']}, QQQ {ev['QQQ']}): "
+                       f"composite {c_x:.4f}, SCORE {score(c_x)}, actual-dividend convention; "
+                       "not official.")
         out.append("")
     conf, ded = confidence(rs)
     out.append(f"Confidence {conf} = 100 - " + " - ".join(f"{d} ({why})" for d, why in ded))
@@ -1490,8 +1913,12 @@ def csv_block(rs: dict) -> str:
             i = idx[s]
             lines.append(f"{i['date']},{s},{i['spot']:.2f}," + ",".join(["N/A"] * 11)
                          + f",\"Spot from {i['src']} cache; {m['reason']}\"")
+    ad = rs.get("adj")
     for s in ETFS:
-        lines.append(_csv_row(s, st[s], ETF_METHOD))
+        lines.append(_csv_row(s, st[s], ETF_METHOD if ad is None else
+                              f"{ETF_METHOD_ADJ}; SPOT traded close, PRICE_R* raw-price equivalents "
+                              f"= adjusted / C, C {ad['factor'][s]:.6f}, adjusted r0.9 "
+                              f"{st[s]['levels_adj'][0.9]:.2f}"))
     vr, vx, ts = rs["vix"], rs["vixx"], rs["ts"]
     extra = ""
     if vx["available"] and (vx["misdated"] or vx["missing"]):
@@ -1532,6 +1959,11 @@ def snapshot(rs: dict) -> str:
     else:
         L.append(f"VIX | {i['date']} | {i['spot']:.2f} | N/A | N/A | N/A | N/A | N/A | N/A "
                  f"({vr['reason']})")
+    ad = rs.get("adj")
+    if ad is not None:
+        L.append("NOTE | SPY/QQQ/IWM SPOT = traded close, P@R = raw-price equivalents of the "
+                 "actual-dividend-adjusted levels (adjusted level = raw-price equivalent x C; C "
+                 + ", ".join(f"{s} {ad['factor'][s]:.6f}" for s in ETFS) + ")")
     return "\n".join(L)
 
 
@@ -1561,8 +1993,24 @@ def _run_main(argv: list[str]) -> tuple[int, str]:
     return rc, buf.getvalue() + err.getvalue()
 
 
+def _write_div_csv(path: str, rows) -> None:
+    with open(path, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(DIV_COLUMNS)
+        w.writerows(rows)
+
+
+def _refuses(fn, *args) -> bool:
+    try:
+        fn(*args)
+    except Refuse:
+        return True
+    return False
+
+
 def self_test(cache: str, fred_vix: str | None, fred_idx: str | None,
-              fred_vix3m: str | None) -> int:
+              fred_vix3m: str | None, dividends: str | None = None,
+              dividends_through: str | None = None) -> int:
     fails = 0
 
     def check(ok: bool, msg: str):
@@ -1800,6 +2248,188 @@ def self_test(cache: str, fred_vix: str | None, fred_idx: str | None,
               f"synthesized final row refused by default (exit {rc7}), dropped with flag "
               f"(exit {rc8})")
 
+    # 13. Actual-dividend convention (official since 2026-12-12). Sections 1-12 above are the
+    # legacy raw-close gates and are unchanged.
+    print(f"-- actual-dividend price convention (official since {DIV_APPROVED})")
+    # 13a. Synthetic unit test: a raw path built from a known total-return path by paying two
+    # dividends must be mapped back onto that path exactly, and the engine on raw + adjustment
+    # must equal the engine on the total-return path.
+    days = sessions_between(SEED_DATE, "2026-03-31")[:30]
+    trp = [700.0 * math.exp(0.0012 * k + 0.004 * math.sin(k)) for k in range(len(days))]
+    k1, k2, d1, d2 = 10, 20, 2.5, 1.75
+    rawp: list[float] = []
+    f1 = f2 = 1.0
+    for k, p in enumerate(trp):
+        if k == k1:
+            f1 = 1.0 - d1 / rawp[k - 1]
+        if k == k2:
+            f2 = 1.0 - d2 / rawp[k - 1]
+        rawp.append(p * (f1 if k >= k1 else 1.0) * (f2 if k >= k2 else 1.0))
+    ser_raw, ser_tr = list(zip(days, rawp)), list(zip(days, trp))
+    evs = [(days[k1], d1), (days[k2], d2)]
+    fn = _div_discrete("SPY", ser_raw, days[-1], evs)
+    check(fn(days[k1 - 1], 0) == 0.0 and abs(fn(days[k1], 0) + math.log(f1)) < 1e-15
+          and abs(fn(days[k2 - 1], 0) + math.log(f1)) < 1e-15
+          and abs(fn(days[-1], 0) + math.log(f1) + math.log(f2)) < 1e-15,
+          "synthetic: adjustment is 0 before the first ex-date, -ln(1 - D/P(prev)) from it, and "
+          "compounds at the second")
+    worst = max(abs(p * math.exp(fn(d, 0)) / t - 1.0) for (d, p), t in zip(ser_raw, trp))
+    check(worst < 1e-12, f"synthetic: adjusted raw path reproduces the total-return path (max rel "
+                         f"err {worst:.1e})")
+    ha = run_engine("SPY", ser_raw, "clean", fn)
+    ht = run_engine("SPY", ser_tr, "clean")
+    cf = [1.0 / ((f1 if k >= k1 else 1.0) * (f2 if k >= k2 else 1.0)) for k in range(len(days))]
+    e_risk = max(max(abs(a["risk_raw"] - t["risk_raw"]), abs(a["risk_smooth"] - t["risk_smooth"]))
+                 for a, t in zip(ha, ht))
+    e_lv = max(max(abs(a["levels_adj"][r] / t["levels"][r] - 1.0),
+                   abs(a["levels"][r] * c / t["levels"][r] - 1.0),
+                   abs(a["spot_adj"] / t["spot"] - 1.0), abs(a["vs"][r] - t["vs"][r]))
+               for a, t, c in zip(ha, ht, cf) for r in R_LEVELS)
+    check(len(ha) == len(ht) == len(days) and e_risk < 1e-12 and e_lv < 1e-12,
+          f"synthetic: engine on raw closes + adjustment equals the engine on the total-return path "
+          f"(risk err {e_risk:.1e}); adjusted levels match, raw-price equivalent = adjusted / C, "
+          f"vs unchanged (rel err {e_lv:.1e})")
+    fw = _div_discrete("SPY", ser_raw, days[15], [(SEED_DATE, 9.0), ("2025-12-19", 9.0)] + evs)
+    check(abs(fw(days[-1], 0) + math.log(f1)) < 1e-15,
+          "synthetic: ex-dates on/before the seed and after the as-of are not applied")
+    # 13b. Dividends-file guards (synthetic rows; every case refuses with exit 2 in a run).
+    pre = [("SPY", "2025-12-19", "1.000000", "700.00", f"{1 - 1 / 700:.12f}", "synthetic"),
+           ("QQQ", "2025-12-22", "0.500000", "600.00", f"{1 - 0.5 / 600:.12f}", "synthetic"),
+           ("IWM", "2025-12-16", "0.500000", "250.00", f"{1 - 0.5 / 250:.12f}", "synthetic")]
+    pcs = [round(rawp[k1 - 1], 2), round(rawp[k2 - 1], 2)]
+    good_rows = pre + [("SPY", days[k], f"{dd:.6f}", f"{pc:.2f}", f"{1 - dd / pc:.12f}", "synthetic")
+                       for k, dd, pc in ((k1, d1, pcs[0]), (k2, d2, pcs[1]))]
+    thr = days[-1]
+    with tempfile.TemporaryDirectory() as tmp:
+        def dfile(name, rows):
+            p = os.path.join(tmp, name)
+            _write_div_csv(p, rows)
+            return p
+
+        dv = load_dividends(dfile("good.csv", good_rows), thr)
+        syn = {s: ser_raw for s in ETFS}
+        fn_g, used_g = actual_div_adjust("SPY", ser_raw, dv, thr)
+        check([u["ex"] for u in used_g] == [days[k1], days[k2]]
+              and abs(fn_g(thr, 0) - fn(thr, 0)) < 1e-15,
+              "dividends file: loads, keeps the two post-seed SPY rows, same adjustment as above")
+        bad_pc = [r if r[1] != days[k2] else r[:3] + (f"{pcs[1] + 0.01:.2f}",
+                                                         f"{1 - d2 / (pcs[1] + 0.01):.12f}", r[5])
+                  for r in good_rows]
+        sat = next(d for d in (dt.date.fromisoformat(days[5]) + dt.timedelta(n) for n in range(7))
+                   if d.weekday() == 5).isoformat()
+        cases = [
+            ("prev_close off by a cent", lambda: actual_div_adjust(
+                "SPY", ser_raw, load_dividends(dfile("pc.csv", bad_pc), thr), thr)),
+            ("ex-date not a cached session", lambda: actual_div_adjust(
+                "SPY", ser_raw, load_dividends(dfile("sat.csv", good_rows + [
+                    ("SPY", sat, "1.000000", "700.00", f"{1 - 1 / 700:.12f}", "synthetic")]), thr),
+                thr)),
+            ("factor != 1 - amount/prev_close", lambda: load_dividends(dfile("f.csv", [
+                r if r[1] != days[k1] else r[:4] + (f"{float(r[4]) + 1e-9:.12f}", r[5])
+                for r in good_rows]), thr)),
+            ("duplicate row", lambda: load_dividends(dfile("dup.csv", good_rows + good_rows[-1:]),
+                                                     thr)),
+            ("no pre-seed row for QQQ", lambda: load_dividends(dfile("cov.csv", [
+                r for r in good_rows if r[0] != "QQQ"]), thr)),
+            ("row after --dividends-through", lambda: load_dividends(dfile("thr.csv", good_rows),
+                                                                    days[k2 - 1])),
+            ("malformed ex_date", lambda: load_dividends(dfile("iso.csv", good_rows + [
+                ("SPY", days[3].replace("-", "/"), "1.0", "700.00", f"{1 - 1 / 700:.12f}", "x")]),
+                thr)),
+            ("empty source", lambda: load_dividends(dfile("src.csv", [
+                r if r[1] != days[k1] else r[:5] + ("",) for r in good_rows]), thr)),
+            ("as-of after --dividends-through", lambda: adjusted_engines(
+                {"divs": load_dividends(dfile("asof.csv", pre), days[k1]), "data": syn}, thr)),
+        ]
+        for name, fn_c in cases:
+            check(_refuses(fn_c), f"dividends guard refuses: {name}")
+
+    # 13c. Regression on the self-test cache cut at 2026-10-28 with the dividends actually paid
+    # (DIV_FIXTURE) and 13d end-to-end gates.
+    if "2026-10-28" in dict(b["data"]["SPY"]) and DIV_PIN is None:
+        check(False, "actual-dividend regression pins (DIV_PIN) are not set")
+    elif "2026-10-28" in dict(b["data"]["SPY"]):
+        with tempfile.TemporaryDirectory() as tmp:
+            fx = os.path.join(tmp, "dividends_fixture.csv")
+            _write_div_csv(fx, DIV_FIXTURE)
+            bd = build(cache, now_ct=now, fred_vix=fred_vix, fred_idx=fred_idx,
+                       fred_vix3m=fred_vix3m, dividends=fx, dividends_through=DIV_FIXTURE_THROUGH)
+            ad = adjusted_engines(bd, "2026-10-28")
+            sa = {s: at(ad["eng"][s], "2026-10-28") for s in ETFS}
+            ca = composite(sa)
+            c17 = composite({s: at(ad["eng"][s], VALIDATION_DATE) for s in ETFS})
+            check(abs(c17 - DIV_PIN["c0917"]) < 5e-7 and abs(ca - DIV_PIN["c1028"]) < 5e-7
+                  and score(ca) == DIV_PIN["score"],
+                  f"actual dividends: adjusted clean-seed engine {VALIDATION_DATE} {c17:.6f} -> "
+                  f"2026-10-28 {ca:.6f}, SCORE {score(ca)} (pinned {DIV_PIN['c0917']:.6f} -> "
+                  f"{DIV_PIN['c1028']:.6f}, {DIV_PIN['score']})")
+            check(all(abs(sa[s]["risk_smooth"] - DIV_PIN["smooth"][s]) < 5e-7
+                      and abs(ad["factor"][s] - DIV_PIN["C"][s]) < 1e-9 for s in ETFS)
+                  and [u["ex"] for s in ETFS for u in ad["used"][s]] == DIV_PIN["ex"],
+                  "actual dividends at 2026-10-28: " + ", ".join(
+                      f"{s} smooth {sa[s]['risk_smooth']:.6f} C {ad['factor'][s]:.9f}" for s in ETFS)
+                  + f"; {len(DIV_PIN['ex'])} post-seed ex-dates applied")
+            rca = ratio_continuity(bd["data"], "2026-10-28", adj=ad)
+            fx_f = {(s, u["ex"]): 1.0 - u["amount"] / dict(bd["data"][s])[u["prev"]]
+                    for s in ("SPY", "QQQ") for u in ad["used"][s]}
+            ident = [abs((1 + c) * fx_f[(k, d)] - (1 + c_r)) for k in ("SPY", "QQQ")
+                     for d, c, c_r in rca[k]["exdiv_adj"]]
+            check(rca["ok"] and not rca["SPY"]["exempt"] and not rca["QQQ"]["exempt"]
+                  and len(ident) == 2 and max(ident) < 1e-12,
+                  "ratio continuity on adjusted closes: no ex-date exemption, every session within "
+                  f"{100 * RATIO_JUMP_TOL:.1f}%, ex-date change = raw change / f (" + ", ".join(
+                      f"{k} {d} {100 * c:+.3f}% vs raw {100 * c_r:+.3f}%" for k in ("SPY", "QQQ")
+                      for d, c, c_r in rca[k]["exdiv_adj"]) + ")")
+            conf_r, ded_r = confidence(run_state(b, "2026-10-28"))
+            conf_a, ded_a = confidence(run_state(bd, "2026-10-28"))
+            legacy_div = [x for x, why in ded_r if why.startswith("raw (non-dividend-adjusted)")]
+            check(len(legacy_div) == 1 and conf_a == conf_r + legacy_div[0]
+                  and not any(w.startswith("raw (non-dividend-adjusted)") for _, w in ded_a)
+                  and any("dividend amounts single-provider" in w for _, w in ded_a),
+                  f"confidence: the raw-close deduction ({legacy_div[0] if legacy_div else '?'}) is "
+                  f"dropped and nothing new added ({conf_r} legacy -> {conf_a})")
+            ea = (["--cache", cache, "--dividends", fx, "--dividends-through",
+                   DIV_FIXTURE_THROUGH] + base_args
+                  + (["--fred-idx", fred_idx] if fred_idx else [])
+                  + (["--fred-vix3m", fred_vix3m] if fred_vix3m else []))
+            rcA, outA = _run_main(ea)
+            pkA = outA.split("SUPERVISOR PACKET (COPY/PASTE)\n", 1)[-1]
+            keys = [f"- {s}_price_at_r{r}_adjusted=" for s in ETFS for r in R_LEVELS]
+            check(rcA == EXIT_OK and f"SCORE_0_100: {DIV_PIN['score']}" in pkA
+                  and f"CONFIDENCE_0_100: {conf_a}" in pkA
+                  and all(k in pkA for k in keys) and "(raw-price equivalent)" in pkA
+                  and "Raw-close comparator" in pkA and "Raw-close comparator" in outA.split(
+                      "SUPERVISOR PACKET")[0]
+                  and "Dividend sensitivity (assumed)" not in outA
+                  and "assumed dividend-adjustment offset" not in outA,
+                  f"official run with --dividends exits 0: SCORE {DIV_PIN['score']}, confidence "
+                  f"{conf_a}, adjusted and raw-price-equivalent r-levels labelled, raw-close "
+                  f"comparator replaces the assumed-dividend lines (exit {rcA})")
+            rcB, _ = _run_main(["--cache", cache, "--dividends", fx, "--dividends-through",
+                                "2026-10-27"] + base_args)
+            rcC, _ = _run_main(["--cache", cache, "--dividends", fx] + base_args)
+            tam = os.path.join(tmp, "tampered.csv")
+            _write_div_csv(tam, [r if r[:2] != ("SPY", "2026-09-18") else
+                                 r[:3] + ("762.61", f"{1 - float(r[2]) / 762.61:.12f}", r[5])
+                                 for r in DIV_FIXTURE])
+            rcD, outD = _run_main(["--cache", cache, "--dividends", tam, "--dividends-through",
+                                   DIV_FIXTURE_THROUGH] + base_args)
+            check(rcB == EXIT_REFUSED and rcC == EXIT_REFUSED and rcD == EXIT_REFUSED
+                  and "prev_close" in outD,
+                  f"refused: as-of after --dividends-through (exit {rcB}), --dividends without "
+                  f"--dividends-through (exit {rcC}), prev_close one cent off the cache (exit {rcD})")
+            rcE, outE = _run_main(ea + ["--extra-close", "2026-10-29:SPY=770,QQQ=700,IWM=250"])
+            check(rcE == EXIT_OK and "N/A in the actual-dividend convention" in outE,
+                  f"close-only sensitivity after --dividends-through is N/A, not unadjusted (exit {rcE})")
+    if dividends:
+        dvs = load_dividends(dividends, dividends_through)
+        got = {(s, r["ex"]): r["amount"] for s in ETFS for r in dvs["rows"][s]
+               if r["ex"] <= DIV_FIXTURE_THROUGH}
+        want = {(s, ex): float(a) for s, ex, a, *_ in DIV_FIXTURE}
+        check(got.keys() == want.keys() and all(abs(got[k] - want[k]) < 1e-9 for k in want),
+              f"--dividends {os.path.basename(dividends)}: its SPY/QQQ/IWM rows through "
+              f"{DIV_FIXTURE_THROUGH} equal the pinned fixture ({len(got)} vs {len(want)} rows)")
+
     print("SELF-TEST PASSED" if fails == 0 else f"SELF-TEST FAILED ({fails})")
     return EXIT_OK if fails == 0 else EXIT_SELFTEST_FAIL
 
@@ -1819,18 +2449,29 @@ def main(argv: list[str] | None = None) -> int:
                     help="exit 0 even if the 2026-09-17 lineage validation fails (banner kept)")
     ap.add_argument("--now", help="America/Chicago wall clock YYYY-MM-DDTHH:MM")
     ap.add_argument("--extra-close", help="sensitivity only: DATE:SPY=x,QQQ=y,IWM=z close-only row")
+    ap.add_argument("--dividends",
+                    help="tools/dividends.py CSV of the dividends actually paid (symbol,ex_date,"
+                         "amount,prev_close,factor,source): the OFFICIAL price convention since "
+                         "2026-12-12; without it the legacy raw-close mode runs")
+    ap.add_argument("--dividends-through",
+                    help="last session covered by --dividends (the last row of the bars it was "
+                         "built from); required with --dividends")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     try:
+        if bool(a.dividends) != bool(a.dividends_through):
+            raise Refuse("--dividends and --dividends-through go together: give the tools/"
+                         "dividends.py CSV and the last session of the bars it was built from")
         if a.self_test:
-            return self_test(a.cache, a.fred_vix, a.fred_idx, a.fred_vix3m)
+            return self_test(a.cache, a.fred_vix, a.fred_idx, a.fred_vix3m, a.dividends,
+                             a.dividends_through)
         extra = None
         if a.extra_close:
             d, kv = a.extra_close.split(":", 1)
             extra = (d, {k: float(v) for k, v in (p.split("=") for p in kv.split(","))})
         now = dt.datetime.fromisoformat(a.now) if a.now else None
         b = build(a.cache, a.drop_incomplete_final, a.fred_vix, a.fred_vix3m, now,
-                  a.allow_session_gaps, a.fred_idx)
+                  a.allow_session_gaps, a.fred_idx, a.dividends, a.dividends_through)
         text, rs = report(b, a.asof, extra, a.allow_unvalidated)
     except Refuse as e:
         print(f"STOP: {e}", file=sys.stderr)

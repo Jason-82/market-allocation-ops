@@ -5,6 +5,11 @@
 # See supervisor/modules/INTAKE_LEDGER.md.
 #
 # The Supervisor consumes only latest_state.score and latest_state.confidence.
+#
+# Methodology change 2026-12-12 (approved by Jason): the module's price convention is closes adjusted
+# for the dividends actually paid, for every ETF it reads. See
+# data_pipeline.adjusted_or_unadjusted_prices.official_convention_since_2026_12_12 and the 2026-12-12
+# entry in current_scoring_methodology.methodology_history. Anchors and weights are unchanged.
 
 MODULE_TRANSFER_HANDOFF:
   module_name: "Sentiment & Technicals"
@@ -416,6 +421,16 @@ MODULE_TRANSFER_HANDOFF:
           Migration handoff formalized the previously implicit subweights and piecewise
           mappings. The 40/30/30 top-level weights remain unchanged. Treat the mappings
           in this handoff as the continuity default unless Jason explicitly revises them.
+      - date: "2026-12-12"
+        method: >
+          Price convention changed, approved by Jason ("we need to adjust the modules for the
+          dividends actually paid. Yes, of course we do."), applied fully and identically in
+          Quant Risk. Every ETF the module reads is scored on closes adjusted multiplicatively
+          for the dividends actually paid. Anchors, subweights and the 40/30/30 weights are
+          unchanged. This replaces the raw-close convention (dividends omitted) that the
+          self-run tool used from 2026-10-30 through the 2026-12-10 run (as-of 2026-12-09), and
+          retires that convention's SPY trend-only dividend sensitivity, which was diagnostic
+          only. Detail: data_pipeline.adjusted_or_unadjusted_prices.official_convention_since_2026_12_12.
     # NOTE: in the source handoff this key was indented as though it were a
     # methodology_history list item. It is a sibling mapping, not a history entry;
     # re-indented here so the file parses. Content unchanged.
@@ -449,6 +464,12 @@ MODULE_TRANSFER_HANDOFF:
           - "Official issuer or exchange downloadable data."
           - "Stooq daily CSV/history."
           - "Other stable public historical-price source."
+      - source: "Dividends actually paid (since 2026-12-12)"
+        use: >
+          tools/dividends.py on Robinhood daily bars (adjustment_type split vs all, with none for
+          splits) for SPY, RSP, IWM, XLY, XLP, SPHB and SPLV, checked against SSGA's historical
+          distributions for SPY, XLY and XLP. See
+          adjusted_or_unadjusted_prices.official_convention_since_2026_12_12.
     secondary_sources:
       - {source: "Barchart", use: "Performance-table cross-check or fallback; fixed-date calculations are preferable."}
       - {source: "Investing.com", use: "Historical close cross-check or fallback."}
@@ -503,6 +524,9 @@ MODULE_TRANSFER_HANDOFF:
         close when a reliable adjusted series is available for all instruments in a pair.
         Raw close is acceptable for short 20- and 63-session comparisons when that is the
         only stable public source, but the report must disclose that dividends are omitted.
+        Since 2026-12-12 the official convention is closes adjusted for the dividends actually
+        paid for every ETF (official_convention_since_2026_12_12); a raw-close score appears
+        only as the disclosed comparator.
       moving_average_rule: >
         Prefer the same adjusted close series for SPY close, moving averages, and trailing
         high calculations. Do not compare an adjusted current close with an unadjusted
@@ -513,7 +537,98 @@ MODULE_TRANSFER_HANDOFF:
       prior_report_note: >
         Several historical reports used public price-performance tables and therefore
         omitted dividends. The resulting drift is usually small over 20 or 63 sessions
-        but must be disclosed.
+        but must be disclosed. The self-run tool scored raw closes, with dividends omitted,
+        from 2026-10-30 through the 2026-12-10 run (as-of 2026-12-09).
+      official_convention_since_2026_12_12:
+        approval: >
+          Approved by Jason on 2026-12-12: "we need to adjust the modules for the dividends
+          actually paid. Yes, of course we do." A methodology change under Mode A, applied fully
+          and identically in this module and in Quant Risk (supervisor/modules/quant_risk.yaml).
+          It resolves the open question of standardizing every ETF calculation on adjusted closes.
+          It replaces the raw-close convention, under which dividends were omitted from SPY's
+          close, moving averages and drawdown and from every relative return. It also retires the
+          SPY trend-only dividend sensitivity that accompanied that convention. The sensitivity was
+          diagnostic only and estimated each dividend from the SPY/SPX close ratio; those estimates
+          were noisy, for example 1.26 and 2.23 for 2026-03-20 and 2026-06-18 against 1.796999 and
+          1.903516 actually paid.
+        rule: >
+          Every ETF the module reads (SPY, RSP, IWM, XLY, XLP, SPHB, SPLV) is scored on closes
+          adjusted for the dividends actually paid. SPY's close, 50DMA, 200DMA and 252-session high
+          and drawdown use the adjusted closes, as do both legs of every pair's 20-session and
+          63-session exact relative return. Both legs of a pair are therefore on one convention
+          (pair_rule), and the moving averages and trailing high are on the same series as the
+          close (moving_average_rule). VIX and VIX3M are not adjusted.
+        method: |
+          For an as-of date A and each ETF, with D_e the dividend per current (split-adjusted) share
+          paid with ex-date e, and S(e-1) the split-adjusted close of the session before e:
+            f_e = 1 - D_e / S(e-1)
+            AdjClose(t) = S(t) * product of f_e over every ex-date e with t < e <= A
+          This is a multiplicative back-adjustment (CRSP convention). The ratio of two adjusted
+          closes is the total return with the dividend reinvested at the ex-date close. Ex-dates
+          after A are not applied, so AdjClose(A) = S(A), the actual close. The moving averages and
+          the 252-session high are therefore on the as-of close's price basis. Quant Risk applies
+          the same f_e as a forward total-return series (it adds -ln f_e at e), which is the same
+          adjustment.
+        data_source: >
+          tools/dividends.py derives the events from one sitting of Robinhood daily bars. It reads
+          adjustment_type split (split-adjusted) and all (split- and dividend-adjusted) bars, uses
+          none (unadjusted) bars to detect splits, and checks SPY, XLY and XLP against SSGA's
+          historical-distributions file. Robinhood's all series is additive: one offset applies to
+          open, low, high and close. Each amount is therefore the step in the offset (split minus
+          all), never the all/split ratio. Its output has one row per event
+          (symbol,ex_date,amount,prev_close,factor,source) and is passed with --dividends. The
+          2026-12-12 file (sha256 f1cecd47c92afd5efec2e6dba65dcccfa40baa4bde760f89096b4a4821138966)
+          covers 2025-09-02 to 2026-12-11. SPY, XLY and XLP amounts agree with the issuer. RSP, IWM,
+          SPHB and SPLV amounts rest on Robinhood alone. Robinhood subtracted XLY's pre-split
+          2025-09-22 dividend at its as-paid size (0.425455 per pre-split share; XLY split 2-for-1
+          on 2025-12-05), so the file carries SSGA's 0.2127275 per current share. The file must be
+          built from the same split-adjusted bars as the price cache.
+        validation: >
+          The tool refuses (exit 2) a malformed or duplicate row, a non-YYYY-MM-DD ex-date, a factor
+          that differs from 1 - amount/prev_close by more than 1e-9, a file with no rows for one of
+          the seven ETFs, and --dividends combined with the legacy --spy-dividends. It also refuses
+          any event that does not match the price cache: the ex-date must be a cache session, the
+          row before it must be the preceding SPY session, and prev_close must equal that close
+          within 0.005. With --dividends-through DATE (the last session of the bars the file was
+          built from; Quant Risk requires the same date), it also refuses an as-of after DATE and
+          any row dated after DATE. Official runs should pass it, so that a file built before a
+          newer ex-date cannot be reused silently. A span of more than 1.5 nominal distribution
+          intervals with no event in the
+          file (92 days for the quarterly payers, 31 days for SPLV) is disclosed as a possible
+          missing distribution, with no confidence effect. The tool cannot detect a wrong amount
+          that leaves the file self-consistent, and without --dividends-through it cannot detect a
+          dividend missing from a file built before its ex-date. Those checks belong to
+          tools/dividends.py, the issuer file, and building the dividends file in the same sitting
+          as the price cache.
+        disclosures:
+          - "NOTES state the price convention and method, the dividends file and its sha256, the sources by ETF, and every ex-date and amount inside the active windows: for SPY after its 252-session window start, for the other ETFs after their pair's 63-session base."
+          - "NOTES carry a raw-close comparator line. It gives volatility, trend and breadth on raw closes, the raw score and its rounding, the change class on raw closes, and how far the adjustment moves the raw score. The comparator is not official."
+          - "KEY_METRICS built from ETF closes are tagged dividend-adjusted: SPY moving averages and drawdown, pair returns, trend, breadth and RAW_SCORE."
+          - "A prior published on raw closes, which covers every official prior through as-of 2026-12-09, is flagged in TOP_3_DRIVERS and CHANGE_FROM_PRIOR. The comparator gives the same-convention change."
+          - "NOTES carry the methodology-change line for this convention, and the 2026-09-17 calibration on it."
+        confidence: >
+          The confidence formula is unchanged. Its deductions cover a missing or stale VIX3M, breadth
+          pairs taken from approximate performance tables, an incomplete required lookback, and two
+          or more unavailable pairs; none covers the adjustment, so none applies. ETF SourceQuality
+          stays 85, because the prices and the dividend amounts both come from Robinhood daily bars;
+          the SPY, XLY and XLP amounts are also issuer-confirmed.
+        calibration: >
+          On the 2026-09-17 validation data the adjusted convention gives raw 63.241 (trend 53.180,
+          breadth 65.249), against 62.889 on raw closes; both round to the published 63. The tool's
+          self-test pins the adjusted values that do not depend on VIX to 1e-6: trend, breadth, the
+          raw-score effect +0.351853, and eleven SPY and pair metrics. The pinned dividends are the
+          actual amounts inside the 2026-09-17 windows.
+        impact_at_introduction: >
+          These are diagnostics on the 2026-12-10 run's cache, not official runs. As-of 2026-12-09:
+          raw 43.584 -> 44, against 43.705 -> 44 on raw closes. Trend moves 43.739 -> 42.872 and
+          breadth 51.236 -> 51.702; volatility is unchanged at 38.030. The raw score is 0.084 above
+          the 43.5 rounding boundary. As-of 2026-11-27: 47.194 -> 47, against 47.471 -> 47 on raw
+          closes. The published 2026-11-27 score of 48 (raw 47.700 on the pre-revision VIXCLS value
+          23.81) stands under Mode A.
+        tool: >
+          tools/sentiment_technicals.py --dividends FILE [--dividends-through DATE]. Without
+          --dividends the tool scores raw closes exactly as before 2026-12-12; that output is not
+          official after 2026-12-12. --spy-dividends is legacy and is accepted on raw-close runs only.
     splice_or_proxy_rules:
       - "Do not splice two providers inside a single 20D or 63D relative-return calculation unless overlap testing confirms continuity."
       - "If a series changes provider, calculate the entire active lookback from the new provider."
@@ -850,6 +965,7 @@ MODULE_TRANSFER_HANDOFF:
         - "CHANGE_MY_MIND (TRIGGERS) must contain exactly three one-line bullets."
         - "KEY_METRICS should include more than three lines when needed; each must carry its own date."
         - "NOTES must disclose stale data, approximate returns, omitted dividends, and methodology changes."
+        - "Since 2026-12-12, NOTES must also state the price convention (closes adjusted for the dividends actually paid), the dividends file and sources, and the ex-dates inside the active windows, and must carry the raw-close comparator line with its raw score."
     spreadsheet_or_csv_output:
       status: >
         A compact CSV is recommended for reproducibility and Supervisor archiving, although
@@ -893,6 +1009,8 @@ MODULE_TRANSFER_HANDOFF:
   known_caveats:
     - "ETF-relative breadth is a proxy for participation and leadership, not a true exchange advance-decline measure."
     - "Price-only relative returns omit dividends when adjusted series are unavailable."
+    - "Since 2026-12-12, dividend amounts for RSP, IWM, SPHB and SPLV rest on one provider (Robinhood); SPY, XLY and XLP amounts are issuer-confirmed (SSGA)."
+    - "Dividend-adjusted levels (moving averages, 252-session high) are on the as-of close's price basis and are re-based when a new ex-date enters; compare percentage distances across runs, not adjusted levels."
     - "Short 20D and 63D windows can differ slightly across providers because of holiday handling, stale rows, or fixed-date performance conventions."
     - "Public performance tables sometimes report rounded returns rather than exact closing-price calculations."
     - "VIX3M or FRED VXVCLS may lag the latest VIX close by one session."
@@ -908,6 +1026,9 @@ MODULE_TRANSFER_HANDOFF:
     - "Using an intraday quote as the official close."
     - "Mixing today's VIX with yesterday's VIX3M without disclosure."
     - "Mixing adjusted and unadjusted prices in a moving average or relative pair."
+    - "Taking dividend amounts from the ratio of Robinhood's all and split series; its all series is additive, so the ratio step misstates every event but the last."
+    - "Comparing a dividend-adjusted score with a raw-close prior without the raw-close comparator and its disclosure."
+    - "Reusing a dividends file built before a newer ex-date; it lacks that dividend, and the tool can only flag long gaps."
     - "Using unmatched dates for the numerator and denominator of a relative-return pair."
     - "Subtracting rounded performance-table returns when exact daily ratio returns are available."
     - "Interpreting all low-VIX conditions as low risk."
@@ -943,6 +1064,7 @@ MODULE_TRANSFER_HANDOFF:
       - "Current SPLV daily adjusted closes"
       - "VIX daily closes"
       - "VIX3M or VXVCLS daily closes"
+      - "Dividends actually paid for each ETF, from tools/dividends.py (since 2026-12-12)"
     minimum_reproduction_script_requirements:
       - "Parse and normalize daily dates."
       - "Remove incomplete intraday rows."
@@ -968,8 +1090,10 @@ MODULE_TRANSFER_HANDOFF:
       handoff treated as permanently locked, or recalibrated after a historical backtest.
       Until explicitly changed, use them as the continuity default.
     - >
-      Whether all ETF calculations should be standardized on adjusted close, even when
-      obtaining adjusted histories for every breadth ETF is less convenient.
+      Resolved 2026-12-12 (Jason): all ETF calculations use closes adjusted for the dividends
+      actually paid; see data_pipeline.adjusted_or_unadjusted_prices.official_convention_since_2026_12_12.
+      The question was: whether all ETF calculations should be standardized on adjusted close,
+      even when obtaining adjusted histories for every breadth ETF is less convenient.
     - >
       Whether to add durable exchange breadth series such as advance-decline lines or
       percentage above moving averages when a stable public source is identified.

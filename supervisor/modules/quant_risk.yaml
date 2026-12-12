@@ -7,6 +7,10 @@
 #
 # INTAKE FLAG: latest_state.asof is 2026-08-14 close — the same run already recorded in
 # supervisor/continuity_snapshot.yaml as the PRIOR Supervisor baseline. See NOTE at end of file.
+#
+# METHODOLOGY CHANGE 2026-12-12 (approved by Jason): ETF closes are adjusted for the dividends
+# actually paid. See data_pipeline.adjusted_or_unadjusted_prices.actual_dividend_convention and
+# the 2026-12-12 methodology_history entry. tools/quant_risk.py implements it (--dividends).
 
 MODULE_TRANSFER_HANDOFF:
   module_name: "Quant Risk"
@@ -112,6 +116,18 @@ MODULE_TRANSFER_HANDOFF:
           A separate BTC/ETH YouTuber/ITC emulation workbook was created. It uses fitted
           power-law trends and, for BTC, a piecewise shape function from a published ladder.
           It is not the official equity QuantRisk methodology and should remain isolated.
+      - date: "2026-12-12"
+        change: >-
+          Price convention changed with Jason's approval (2026-12-12: "we need to adjust the
+          modules for the dividends actually paid. Yes, of course we do."), applied fully and
+          identically in the Quant and Sentiment modules. SPY/QQQ/IWM closes after the
+          2025-12-26 seed are adjusted for the dividends actually paid (discrete forward total
+          return; amounts derived by tools/dividends.py from Robinhood split vs split+dividend
+          daily bars). The official composite, every SPY/QQQ/IWM risk value and the r-levels
+          come from the adjusted closes; r-levels are reported in adjusted units and as
+          raw-price equivalents. Seed, fixed bands, formulas, weights and rounding are
+          unchanged. Replaces the raw-close continuation and its assumed-dividend sensitivity.
+          See data_pipeline.adjusted_or_unadjusted_prices.actual_dividend_convention.
 
   data_pipeline:
     primary_sources:
@@ -249,6 +265,137 @@ MODULE_TRANSFER_HANDOFF:
         an adjusted series merely because one recent date matches.
       volume: "Volume is not used by the Risk Engine."
       index_prices: "Index closes are naturally non-dividend total-return series unless a total-return index is explicitly selected."
+      actual_dividend_convention:
+        status: >-
+          OFFICIAL since 2026-12-12. Methodology change approved by Jason on 2026-12-12 ("we need
+          to adjust the modules for the dividends actually paid. Yes, of course we do."), applied
+          fully and identically in the Quant and Sentiment modules. It implements
+          current_canonical_policy above ("Preserve the same treatment in all appended rows") for
+          the post-seed continuation and resolves the first unresolved question. It replaces the
+          raw-close continuation, its assumed-dividend sensitivity (DIV_EVENTS / DIV_YIELD in the
+          tool) and the confidence deduction for raw closes on an adjusted base.
+        method:
+          formula: "ln P_adj(t) = ln P(t) + sum over ex-dates e with 2025-12-26 < e <= t of -ln(1 - D_e / P(e-1))"
+          terms: >-
+            P = split-adjusted Robinhood close from the price cache; D_e = the dividend actually
+            paid per current share; e-1 = the cached session before the ex-date; f_e =
+            1 - D_e / P(e-1), the CRSP per-event factor (the same factor a yfinance adjusted close
+            uses). This is the discrete forward total-return arithmetic the tool already used for
+            its sensitivity, now fed the actual amounts.
+          window: >-
+            Ex-dates strictly after the 2025-12-26 seed and on or before the as-of. Earlier
+            dividends are already inside the uploaded adjusted base: the seam check (u at
+            2025-12-26 from the cached close reproduces the fixtures to 6 dp) shows the base and
+            the cache share one price scale at the seed.
+          unchanged: >-
+            Seed, fixed 2025-12-26 dev bands, EMA halflives, risk formulas, weights, the 20-session
+            delta_4w and score rounding are unchanged. The adjustment only replaces ln P(t) for
+            post-seed closes, so the composite, every SPY/QQQ/IWM risk value and the r-levels come
+            from the adjusted closes.
+          cumulative_factor: "C(t) = product of 1 / f_e over the ex-dates applied through t; C = 1 at the seed and C >= 1."
+        units:
+          adjusted: "Engine units: a forward total-return series that equals the traded close at the 2025-12-26 seed."
+          raw_price_equivalent: >-
+            Adjusted level / C(as-of). Identical to the level the engine gives on a series
+            back-adjusted to the as-of (the uploaded yfinance base's convention, whose last close
+            is the traded close), so it compares directly with traded closes and is the unit for
+            trigger prices.
+          risk_values: "Unit-free: risk_raw, risk_smooth, delta_4w and spot_vs_r are the same in both units."
+          new_ex_dates: >-
+            From each ex-dividend date after the as-of, the raw-price equivalents sit lower by that
+            dividend's factor f (about 0.25% for SPY) with no change in risk; rerun rather than
+            reuse a trigger price across an ex-date.
+        data_source:
+          tool: "tools/dividends.py"
+          provider: >-
+            Robinhood daily bars for one window from one sitting, adjustment_type 'split'
+            (split-adjusted) and 'all' (split + dividend), interpolated bars dropped. Robinhood
+            applies dividends additively (one offset on open, low, high and close), so each amount
+            is the step in g = split - all: D = g(e-1) - g(e), f = 1 - D / S(e-1). Never take
+            amounts from the all/split ratio step; on Robinhood data it is right only for each
+            symbol's last event.
+          corroboration: >-
+            tools/dividends.py --none (unadjusted bars, split detection) and --issuer (SSGA
+            historical distributions) are used when available. In the 2026-12-12 dataset SPY's
+            amounts match SSGA exactly (issuer-confirmed); QQQ and IWM rest on Robinhood alone
+            (Invesco is on the blocked list; iShares was not attempted).
+          file_format: "CSV symbol,ex_date,amount,prev_close,factor,source: one row per event, amount per current share, prev_close = S(e-1), factor = 1 - amount/prev_close."
+          coverage: >-
+            The CSV carries no coverage date, so the run states it: --dividends-through is the last
+            session of the bars the file was built from (the dividends.py report's per-symbol
+            'last'). A SPY, QQQ and IWM row on or before the seed shows that the bars began before
+            the seed.
+          dataset_2026_12_12: >-
+            dividends.csv sha256 f1cecd47c92afd5efec2e6dba65dcccfa40baa4bde760f89096b4a4821138966,
+            bars 2025-09-02..2026-12-11. Post-seed events through 2026-12-11: SPY 2026-03-20
+            1.796999, 2026-06-18 1.903516, 2026-09-18 1.888834; QQQ 2026-03-23 0.732820,
+            2026-06-22 0.813490, 2026-09-21 0.751430; IWM 2026-03-17 0.442026, 2026-06-15
+            0.695129, 2026-09-15 0.750436. (The tool's old assumed IWM dates 03-18 / 06-09 / 09-16
+            were wrong; IWM carries 0% weight.)
+        tool_interface: >-
+          python3 tools/quant_risk.py --cache DIR --fred-vix F --fred-vix3m F --fred-idx F
+          --dividends FILE --dividends-through YYYY-MM-DD [--asof D] [--now T]. Without --dividends
+          the tool runs the LEGACY raw-close mode, byte-identical to the tool before 2026-12-12; it
+          is kept for comparison and for the self-test gates and is not official.
+        guards_refuse_exit_2:
+          - "As-of after --dividends-through: an ex-date after the file's coverage could be missing."
+          - "A file row dated after --dividends-through: the stated coverage is wrong."
+          - "No SPY, QQQ or IWM row on or before 2025-12-26: the file does not show coverage from before the seed."
+          - "An ex-date in (seed, as-of] that is not a cached session with a prior cached session."
+          - "prev_close not equal to the cached close of the prior session, to the cent: the file and the cache come from different data, or an ex-date is misdated."
+          - "factor != 1 - amount/prev_close (tolerance 1e-11), a non-positive amount or prev_close, or amount >= prev_close."
+          - "Duplicate symbol/ex_date, a malformed date, an empty source or a missing column."
+          - "--dividends without --dividends-through, or the reverse."
+        ratio_continuity: >-
+          The post-2026-09-17 SPY/SPX and QQQ/NDX check runs on the adjusted ETF closes. The
+          ex-dividend drop disappears, so no session is exempt: every session, actual ex-dates
+          included, is held to 0.5%, and the actual ex-dates are reported with their adjusted and
+          raw-close ratio changes.
+        lineage_validation: >-
+          The 2026-09-17 agent-of-record lineage gate and the re-anchored engine stay on the
+          raw-close engine, the agent of record's convention; the official engine differs from it
+          only by the dividend adjustment. The current-vs-prior table compares the adjusted engine
+          with its own 2026-09-17 state and adds a raw-close comparator row.
+        confidence_treatment: >-
+          supervisor_integration.confidence_definition raises confidence when "adjustedness is
+          consistent" and lowers it for "source-treatment ambiguity". With actual dividends the
+          continuation has the same treatment as the adjusted base, so the deduction for raw closes
+          on an adjusted base (2 + 1000 x the assumed-dividend composite shift, capped at 8) is
+          removed. The dividend series has one documented treatment (the offset step, tested
+          against the ratio convention on every event), so there is no treatment ambiguity and no
+          new deduction. The amounts come from the same single provider as the closes; that
+          dependency is the existing single-provider deduction (1 point when the SPX/NDX closes
+          agree with FRED and the ratio check passes, otherwise 2), whose text now names the
+          dividend amounts and which of them are issuer-confirmed. No other deduction changes.
+        packet_disclosures:
+          - "NOTES: the governance note cites the 2026-12-12 approval; a price-convention line gives the method, the dividends file name, its sha256 prefix, --dividends-through, every ex-date and amount applied, C per ETF, and which amounts are issuer-confirmed or single-source; a units line; and a raw-close comparator line (composite, SCORE, SPY/QQQ risk_smooth and r0.9 on raw closes) replaces the assumed-dividend 'Prices' and 'Trigger-price offset' lines."
+          - "KEY_METRICS keep every exact template key. {SYM}_spot is the traded close and {SYM}_price_at_rX is the raw-price equivalent, each labelled in the line. Added keys: {SYM}_spot_adjusted (with C) and {SYM}_price_at_rX_adjusted (adjusted units), for SPY, QQQ and IWM."
+          - "TOP_3_DRIVERS and CHANGE_MY_MIND quote raw-price equivalents with the adjusted level alongside. Trigger conditions and thresholds are unchanged."
+          - "The CSV keeps its exact header: SPOT is the traded close and PRICE_R* are raw-price equivalents; HISTORY_METHOD states the convention, C and the adjusted r0.9. QUANT_SNAPSHOT adds a NOTE row with C per ETF."
+          - "The human-readable report adds a dividends-file line, an adjusted-units table and the raw-close comparator in the change table and in place of the assumed-dividend sensitivity line."
+        self_test: >-
+          Sections 1-12 (the legacy raw-close gates) are unchanged and must still pass unchanged
+          (102 checks on the cache cut at 2026-10-28). Section 13 adds a synthetic unit test (a
+          raw path built from a known total-return path by paying two dividends maps back onto
+          it, the engine on raw closes plus the adjustment equals the engine on the total-return
+          path, adjusted level / C is the raw-price equivalent, ex-dates on or before the seed or
+          after the as-of are ignored), nine guard refusals, and a regression on the self-test
+          cache with DIV_FIXTURE (the 15 SPY/QQQ/IWM rows of the 2026-12-12 dataset through
+          2026-10-28). Pins, computed with adjusted_engines() and reproduced to 2e-16 by an
+          independent re-implementation that builds the adjusted closes explicitly: adjusted
+          composite 0.9730022 at 2026-09-17 and 0.9733259 at 2026-10-28 (SCORE 97), risk_smooth
+          SPY 0.9972375, QQQ 0.9374584, IWM 0.9003871 (tolerance 5e-7, the existing composite-pin
+          tolerance), C SPY 1.0078098040, QQQ 1.0034066861, IWM 1.0067858506 (1e-9). It also
+          checks that (1 + adjusted ratio change) x f = 1 + raw ratio change on the ex-dates, that
+          confidence moves 81 -> 86 (the 5-point raw-close deduction dropped, nothing added), and
+          the end-to-end exit codes. Given --dividends, the self-test also checks that the file's
+          SPY/QQQ/IWM rows through 2026-10-28 equal the fixture.
+        reference_result_2026_12_09: >-
+          Official command on the 2026-12-09 cache with the 2026-12-12 dataset (through
+          2026-12-11) and --now 2026-12-10T10:59: composite 0.9248792835965065 (92.4879) ->
+          SCORE 92, CONFIDENCE 88; this reproduces the 2026-12-10 actual-dividend variant exactly.
+          The raw-close comparator is 0.920114 (92.0114), SCORE 92, CONFIDENCE 80. SPY r0.9 is
+          731.66 as a raw-price equivalent (737.38 adjusted), against 736.50 on raw closes.
     splice_or_proxy_rules:
       - "Sort ascending by date, retain one row per market date, and use positive finite closes only."
       - "For uploaded ETF histories, keep uploaded rows through 2025-12-26 and append only rows after that date from a validated source."
@@ -369,6 +516,11 @@ MODULE_TRANSFER_HANDOFF:
       Raise confidence when all series share a completed as-of date, full daily bridges are present,
       adjustedness is consistent, and bands are freshly recomputed. Lower it for stale data, proxy
       paths, fixed bands, source-treatment ambiguity, missing term structure, or incomplete index histories.
+    confidence_dividends_2026_12_12: >-
+      Under the actual-dividend convention (official since 2026-12-12) adjustedness is consistent,
+      so the raw-closes-on-an-adjusted-base deduction no longer applies and no new deduction is
+      added; the single-provider deduction covers the dividend amounts too. See
+      data_pipeline.adjusted_or_unadjusted_prices.actual_dividend_convention.confidence_treatment.
     key_metrics_required:
       required_snapshot_rows: ["SPX", "NDX", "SPY", "QQQ", "IWM"]
       required_fields_per_row:
@@ -631,6 +783,10 @@ MODULE_TRANSFER_HANDOFF:
     - "price_at_r levels move as trend and quantile bands update and should not be treated as static support."
     - "VIX uses the same mathematical scale but has opposite practical semantics from equity extension."
     - "The June 26 and August 14, 2026 equity reports used continuation estimates and fixed bands."
+    - >-
+      Since 2026-12-12 the ETF continuation is adjusted for the dividends actually paid. SPY's
+      amounts are issuer-confirmed (SSGA); QQQ's and IWM's rest on Robinhood alone. Raw-price
+      equivalents of the r-levels hold only until the next ex-dividend date.
     - "The experimental BTC/ETH workbook exactly fits one ladder snapshot and is not validated as the YouTuber's true formula."
 
   known_failure_modes:
@@ -645,6 +801,9 @@ MODULE_TRANSFER_HANDOFF:
     - "Rounding intermediate calculations too early."
     - "Calling r0.8 or r0.9 cheap, or treating price_at_r as a forecast or guaranteed support level."
     - "Allowing VIX, IWM, SPX, or NDX to drift into the official score without formal approval."
+    - "Taking dividend amounts from the split+dividend / split ratio step: Robinhood applies dividends additively, so that step is right only for each symbol's last event."
+    - "Scoring an as-of after the dividends file's coverage (--dividends-through), which would silently miss a later ex-date."
+    - "Comparing adjusted-unit levels (*_adjusted keys) with traded prices, or reusing a raw-price-equivalent trigger across a new ex-dividend date."
 
   files_or_code_needed_for_reproduction:
     minimum_files:
@@ -706,7 +865,7 @@ MODULE_TRANSFER_HANDOFF:
       note: "The workbook values agree with an independent QQQ recomputation to floating-point precision."
 
   unresolved_questions:
-    - "Should the canonical ETF series be formally defined as dividend-adjusted total-return-like close or nominal split-adjusted close? Current files imply adjusted data."
+    - "RESOLVED 2026-12-12 by Jason: dividend-adjusted, with the dividends actually paid (data_pipeline.adjusted_or_unadjusted_prices.actual_dividend_convention). Original question: Should the canonical ETF series be formally defined as dividend-adjusted total-return-like close or nominal split-adjusted close? Current files imply adjusted data."
     - "Which reliable provider will supply a complete, consistent daily continuation after 2025-12-26?"
     - "Should dev_low/dev_high be recomputed every live update, or frozen at a formal calibration date? Durable specification says recompute; fixed bands were only an emergency continuation method."
     - "Should delta_4w be exactly 20 completed sessions or nearest observation to 28 calendar days? Current implementation uses 20 sessions."

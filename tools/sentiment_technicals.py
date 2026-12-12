@@ -8,8 +8,12 @@ Implements supervisor/modules/sentiment_technicals.yaml:
 
 Data sources
   * ETFs (SPY RSP IWM XLY XLP SPHB SPLV): cache CSVs with header date,low,high,close
-    (Robinhood daily bars). Raw (split-adjusted, NOT dividend-adjusted) closes; dividends are
-    omitted from every relative return and from the SPY moving averages (disclosed in NOTES).
+    (Robinhood daily bars, split-adjusted, NOT dividend-adjusted). Official price convention since
+    2026-12-12: --dividends FILE adjusts every ETF for the dividends actually paid (see Price
+    convention). Without --dividends the tool scores raw closes, the pre-2026-12-12 convention.
+  * Dividends: --dividends FILE, the CSV written by tools/dividends.py (header
+    symbol,ex_date,amount,prev_close,factor,source; amount per current split-adjusted share,
+    prev_close the split-adjusted close of the session before the ex-date, factor 1-amount/prev_close).
   * VIX: FRED VIXCLS via --vix-csv (preferred). The cache VIX.csv (Robinhood) is then used ONLY
     as a cross-check; every date where the two disagree by more than 0.05 is reported. Without
     --vix-csv the cache VIX.csv is used for scoring and a warning is printed.
@@ -28,14 +32,33 @@ counted and are listed in NOTES. This is the rule that reproduces the 2026-09-17
 equity calendar the 20D base is 2026-08-19 (+3.69%, published +3.69%); counting on the FRED
 calendar would put the base at 2026-08-20 (-3.56%). The self-test checks both.
 
-Price convention: raw closes (continuity with the 2026-09-17 calibration, which reproduces on raw
-closes). Dividends are omitted (spec adjusted_or_unadjusted_prices). A dividend sensitivity for
-the SPY trend inputs is computed and disclosed (spy_dividend_sensitivity): SPY ex-dates follow the
-SPDR schedule (third Friday of Mar/Jun/Sep/Dec, previous session if that is not a session) and each
-dividend is estimated from the drop in the SPY/SPX close ratio on the ex-date, using the cached SPX
-series (--spy-dividends DATE:AMOUNT overrides with confirmed amounts). It is diagnostic only; the
-official score stays on raw closes. Pairs are NOT dividend-adjusted in the sensitivity because the
-numerator ETFs' dividends are not in the cache (pair_rule: both legs on one convention).
+Price convention (spec data_pipeline.adjusted_or_unadjusted_prices.official_convention_since_2026_12_12)
+  Official since 2026-12-12 (approved by Jason: "we need to adjust the modules for the dividends
+  actually paid. Yes, of course we do."; applied identically in Quant Risk): with --dividends FILE
+  every ETF the module reads is back-adjusted multiplicatively for every ex-date e on or before the
+  as-of:  f_e = 1 - D_e / S(e-1),  AdjClose(t) = S(t) * prod over t < e <= as-of of f_e,
+  where D_e is the dividend per current share and S(e-1) the split-adjusted close of the session
+  before e. SPY's close, 50DMA, 200DMA and 252-session high/drawdown and both legs of every pair's
+  20D/63D relative return use adjusted closes; VIX and VIX3M are unchanged. Ex-dates after the as-of
+  are not applied, so the as-of close is the actual close and the MAs are on its price basis. Every
+  event is checked against the price cache (the ex-date is a cache session, the row before it is the
+  preceding SPY session, prev_close equals that row's close within 0.005); the tool refuses (exit 2)
+  on any mismatch, on a malformed or duplicate row, or when an ETF has no rows. Optional
+  --dividends-through DATE (the last session of the bars the file was built from; Quant Risk
+  requires it) makes the tool also refuse an as-of after DATE and any row dated after DATE, so a file
+  built before a newer ex-date cannot be reused silently. The packet states the
+  convention, the file (sha256) and the ex-dates inside the active windows, and adds a raw-close
+  comparator line (the pre-2026-12-12 convention, not official) with its raw score. The confidence
+  formula is unchanged: the spec's deductions do not cover the adjustment, so none is applied.
+  Legacy (no --dividends; not official after 2026-12-12): raw closes, dividends omitted (continuity
+  with the 2026-09-17 calibration, which reproduces on raw closes), plus a dividend sensitivity for
+  the SPY trend inputs (spy_dividend_sensitivity): SPY ex-dates follow the SPDR schedule (third
+  Friday of Mar/Jun/Sep/Dec, previous session if that is not a session) and each dividend is
+  estimated from the drop in the SPY/SPX close ratio on the ex-date, using the cached SPX series
+  (--spy-dividends DATE:AMOUNT overrides with confirmed amounts). It is diagnostic only. Pairs are
+  NOT dividend-adjusted in it (pair_rule: both legs on one convention). The SPX-ratio estimates are
+  noisy (2026-03-20 1.26 and 2026-06-18 2.23 against 1.796999 and 1.903516 actually paid);
+  --spy-dividends cannot be combined with --dividends (the tool refuses).
 
 Rows after the as-of: the cache builder drops Robinhood daily bars flagged `interpolated`
 (placeholder bars that carry the prior close forward). A date present in some series but missing
@@ -43,9 +66,11 @@ from others after the as-of is reported with the series that lack it and the FRE
 
 Usage
     python3 tools/sentiment_technicals.py --cache DIR --vix-csv VIXCLS.csv --vix3m-csv VXVCLS.csv
-        [--asof YYYY-MM-DD] [--prior-score 63 --prior-asof 2026-09-17
-         --prior-components 69.3,52.5,64.8] [--spy-dividends DATE:AMT,...] [--csv-out PATH]
+        --dividends dividends.csv [--dividends-through YYYY-MM-DD] [--asof YYYY-MM-DD]
+        [--prior-score 63 --prior-asof 2026-09-17 --prior-components 69.3,52.5,64.8] [--csv-out PATH]
     python3 tools/sentiment_technicals.py --self-test --cache DIR [--vix-csv ...] [--vix3m-csv ...]
+        [--dividends dividends.csv [--dividends-through YYYY-MM-DD]]
+    Legacy raw-close run (not official after 2026-12-12): omit --dividends; [--spy-dividends DATE:AMT,...]
 
 Self-test residual (known, documented): recomputing 2026-09-17 from the raw cache gives raw
 62.889 (components 69.28 / 52.49 / 64.77) versus 62.910 from the agent of record's published
@@ -60,6 +85,10 @@ run recomputes 2026-09-17 and prints that comparator in NOTES.
 SourceQuality feed-defect penalty (-5) applies only to a group whose SCORED series has a defect
 inside its active lookback. A defect found in a cross-check-only series (the Robinhood VIX bars
 when VIX is scored from FRED) is disclosed but does not mark down any scored series.
+Dividend self-tests (2026-12-12): a synthetic unit test of the adjustment, and an adjusted-mode
+regression on the self-test's own 2026-09-17 data with the actual dividends inside the 09-17 windows
+(DIVIDENDS_0917) pinned in ADJ_0917_PIN (see there for how it was computed). With --dividends FILE
+the self-test also checks that FILE reproduces the pinned regression.
 
 Decision support only; not financial advice.
 """
@@ -69,6 +98,8 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as _dt
+import hashlib
+import io
 import os
 import sys
 from decimal import ROUND_HALF_UP, Decimal
@@ -234,6 +265,70 @@ VALIDATION_0917 = {
 }
 COMPONENT_TOL = 2.0
 SCORE_TOL = 1
+
+# --------------------------------------------------------------------------------------
+# Price convention since 2026-12-12 (spec data_pipeline.adjusted_or_unadjusted_prices.
+# official_convention_since_2026_12_12): closes adjusted for the dividends actually paid.
+# --------------------------------------------------------------------------------------
+DIVIDEND_CONVENTION_DATE = "2026-12-12"
+DIV_COLUMNS = ("symbol", "ex_date", "amount", "prev_close", "factor")  # + source (tools/dividends.py)
+DIV_FACTOR_TOL = 1e-9        # file factor vs 1 - amount/prev_close (tools/dividends.py prints 12 dp)
+DIV_PREV_CLOSE_TOL = 0.005   # file prev_close vs the cache close of the session before the ex-date
+DIV_CONFLICT = ("--dividends (official since 2026-12-12: every ETF adjusted for the dividends actually "
+                "paid) and --spy-dividends (legacy raw-close SPY trend-only sensitivity) cannot be "
+                "combined; pass --dividends alone for an official run")
+# Last official packet scored on raw closes (2026-12-10 run, as-of 2026-12-09). A prior at or before
+# this as-of was published on raw closes, so its components and score are on the other convention.
+LAST_RAW_CLOSE_OFFICIAL_ASOF = "2026-12-09"
+# Coverage disclosure only (no confidence effect): a gap of more than DIV_GAP_FACTOR nominal
+# distribution intervals with no event in the file may mean a distribution missing from it.
+DIV_INTERVAL_DAYS = {"SPY": 92, "RSP": 92, "IWM": 92, "XLY": 92, "XLP": 92, "SPHB": 92, "SPLV": 31}
+DIV_GAP_FACTOR = 1.5
+GOVERNANCE_NOTE_ADJ = ("Supervisor self-run at Jason's request (2026-10-30: 'it would be much easier going "
+                       "forward if you could simply run them all yourself'; recorded in CLAUDE.md), "
+                       "replacing the external agent; anchors and weights unchanged; price convention "
+                       "changed 2026-12-12 to closes adjusted for the dividends actually paid (approved by "
+                       "Jason: 'we need to adjust the modules for the dividends actually paid. Yes, of "
+                       "course we do.').")
+
+# Adjusted-mode regression on the self-test's own data (the 2026-09-17 validation as-of).
+# DIVIDENDS_0917: the ACTUAL dividends (symbol: [(ex_date, amount per current share, split-adjusted
+# close of the session before the ex-date)]) whose ex-dates fall inside the 2026-09-17 active windows:
+# SPY after the 252-session window start 2025-09-17 (252D high; the 200DMA, 50DMA and pair bases are
+# later), every other ETF after its pair's 63-session base 2026-06-17. Earlier ex-dates scale only
+# closes the module does not use at 09-17, so they cannot move any metric. Copied from the
+# 2026-12-12 dividends.csv (sha256 f1cecd47c92afd5efec2e6dba65dcccfa40baa4bde760f89096b4a4821138966),
+# which tools/dividends.py derived from Robinhood split vs split+dividend daily bars fetched
+# 2026-12-12; SPY, XLY and XLP agree with SSGA's historical distributions; RSP, IWM, SPHB and SPLV are
+# Robinhood only. Every prev_close equals the 2026-12-10 run's cache close.
+DIVIDENDS_0917 = {
+    "SPY": [("2025-09-19", 1.831114, 662.26), ("2025-12-19", 1.993368, 676.47),
+            ("2026-03-20", 1.796999, 659.80), ("2026-06-18", 1.903516, 740.96)],
+    "RSP": [("2026-06-22", 0.810140, 209.96)],
+    "IWM": [("2026-09-15", 0.750436, 287.91)],
+    "XLY": [("2026-06-22", 0.233220, 117.16)],
+    "XLP": [("2026-06-22", 0.574188, 83.30)],
+    "SPHB": [("2026-06-22", 0.191140, 155.04)],
+    "SPLV": [("2026-06-22", 0.137690, 73.09), ("2026-07-20", 0.141350, 76.57),
+             ("2026-08-24", 0.141830, 75.31)],
+}
+# ADJ_0917_PIN: the adjusted-mode 2026-09-17 values the self-test must reproduce within ADJ_PIN_TOL.
+# Computed 2026-12-12 with this tool (run(..., dividends=DIVIDENDS_0917) at as-of 2026-09-17) on the
+# 2026-12-10 run's cache (Robinhood split-adjusted daily bars; FRED VIXCLS/VXVCLS fetched 2026-12-10),
+# and reproduced to 7e-13 by an independent blind re-implementation (anchors parsed from the spec YAML;
+# a forward log total-return index instead of this tool's backward product; S(e-1) read from the
+# cache). raw_effect is the adjusted raw score minus the raw-close raw score (adjusted 63.241267 vs
+# 62.889414 on raw closes; both round to the published 63). The pins depend only on ETF closes and
+# dividends: the volatility component, which the convention does not touch and which depends on the
+# FRED VIX vintage, is excluded (the checks above already pin the 09-17 VIX inputs).
+ADJ_0917_PIN = {
+    "trend": 53.180408065, "breadth": 65.248977569, "raw_effect": 0.351853135,
+    "metrics": {"spy_vs_50dma": 0.404012263, "spy_vs_200dma": 6.835179746, "spy_drawdown_mag": 1.964313262,
+                "rsp_spy_20d": -3.131015753, "rsp_spy_63d": -0.700851076, "iwm_spy_20d": -4.348363356,
+                "iwm_spy_63d": -4.325619292, "xly_xlp_20d": -2.640000119, "xly_xlp_63d": -3.805455306,
+                "sphb_splv_20d": 1.649112310, "sphb_splv_63d": -3.659127704},
+}
+ADJ_PIN_TOL = 1e-6
 
 DEFAULT_CACHE = os.environ.get("SENTIMENT_TECH_CACHE", "")
 
@@ -562,6 +657,203 @@ def spy_dividend_sensitivity(data: dict, spx: dict | None, m: dict, ratio: float
             "trend": s_adj["trend"], "raw": s_adj["raw"], "score": s_adj["score"],
             "delta": s_adj["score"] - prior_score,
             "class": change_class(s_adj["score"] - prior_score)}
+
+
+# --------------------------------------------------------------------------------------
+# Dividends actually paid (official price convention since 2026-12-12)
+# --------------------------------------------------------------------------------------
+def check_dividend_args(dividends: str | None, spy_dividends: str | dict | None) -> None:
+    """The official adjustment and the legacy SPY trend-only sensitivity are mutually exclusive."""
+    if dividends and spy_dividends:
+        raise ValueError(DIV_CONFLICT)
+
+
+def parse_dividends(fh, label: str, through: str | None = None) -> dict:
+    """Parse a dividends CSV (tools/dividends.py: symbol,ex_date,amount,prev_close,factor,source).
+
+    Returns {'events': {sym: [event, ...] by ex_date}, 'ignored': {sym: rows}} for the module's ETFs
+    (other symbols, e.g. QQQ for Quant Risk, are counted and ignored). Each event carries the factor
+    at full precision, f = 1 - amount / prev_close. Raises ValueError on a missing column, an
+    unreadable or non-positive value, a duplicate (symbol, ex_date), an amount not below prev_close, a
+    factor column that disagrees with 1 - amount/prev_close by more than DIV_FACTOR_TOL, or (with
+    `through`, the last session the file covers) a row dated after `through`."""
+    rdr = csv.DictReader(fh)
+    missing = [c for c in DIV_COLUMNS if c not in (rdr.fieldnames or [])]
+    if missing:
+        raise ValueError(f"{label}: missing column(s) {', '.join(missing)} (expected header "
+                         "symbol,ex_date,amount,prev_close,factor,source)")
+    events: dict[str, list[dict]] = {}
+    ignored: dict[str, int] = {}
+    seen: set[tuple[str, str]] = set()
+    for n, row in enumerate(rdr, start=2):
+        def get(col: str) -> str:
+            v = row.get(col)
+            return v.strip() if isinstance(v, str) else ""
+        sym, ex = get("symbol").upper(), get("ex_date")
+        try:
+            if _dt.date.fromisoformat(ex).isoformat() != ex:  # only YYYY-MM-DD compares with cache dates
+                raise ValueError(f"ex_date {ex!r} is not YYYY-MM-DD")
+            amt, pc, fac = float(get("amount")), float(get("prev_close")), float(get("factor"))
+        except ValueError as exc:
+            raise ValueError(f"{label} line {n}: unreadable row ({exc})") from None
+        if not sym:
+            raise ValueError(f"{label} line {n}: empty symbol")
+        if through and ex > through:
+            raise ValueError(f"{label} line {n}: {sym} ex_date {ex} is after --dividends-through {through}, "
+                             f"so the stated coverage is wrong")
+        if (sym, ex) in seen:
+            raise ValueError(f"{label} line {n}: duplicate row for {sym} {ex}")
+        seen.add((sym, ex))
+        if not (amt > 0 and pc > amt and 0 < fac < 1):
+            raise ValueError(f"{label} line {n}: {sym} {ex} needs 0 < amount < prev_close and "
+                             f"0 < factor < 1 (amount {amt}, prev_close {pc}, factor {fac})")
+        f = 1.0 - amt / pc
+        if abs(fac - f) > DIV_FACTOR_TOL:
+            raise ValueError(f"{label} line {n}: {sym} {ex} factor {fac} != 1 - amount/prev_close "
+                             f"= {f:.12f}")
+        if sym not in ETFS:
+            ignored[sym] = ignored.get(sym, 0) + 1
+            continue
+        events.setdefault(sym, []).append({"symbol": sym, "ex_date": ex, "amount": amt,
+                                           "prev_close": pc, "factor": f, "source": get("source"),
+                                           "line": n})
+    for evs in events.values():
+        evs.sort(key=lambda ev: ev["ex_date"])
+    return {"events": events, "ignored": ignored}
+
+
+def require_all_etfs(div: dict, label: str) -> None:
+    absent = [s for s in ETFS if not div["events"].get(s)]
+    if absent:
+        raise ValueError(f"{label}: no dividend rows for {', '.join(absent)}; the 2026-12-12 convention "
+                         f"adjusts every ETF the module reads, so the tool refuses rather than leave "
+                         f"{'it' if len(absent) == 1 else 'them'} on raw closes")
+
+
+def is_iso_date(s: str | None) -> bool:
+    try:
+        return bool(s) and _dt.date.fromisoformat(s).isoformat() == s
+    except ValueError:
+        return False
+
+
+def load_dividends(path: str, through: str | None = None) -> dict:
+    """Read, parse and fingerprint a dividends CSV; every module ETF must have rows. `through`
+    (optional, --dividends-through) is the last session of the bars the file was built from (the
+    tools/dividends.py report's 'last'): rows after it are refused here and run() refuses an as-of
+    after it, as Quant Risk does."""
+    with open(path, "rb") as fh:
+        blob = fh.read()
+    div = parse_dividends(io.StringIO(blob.decode("utf-8-sig"), newline=""), path, through)
+    require_all_etfs(div, path)
+    div.update(path=path, sha256=hashlib.sha256(blob).hexdigest(), through=through)
+    return div
+
+
+def dividends_from_table(table: dict, label: str, through: str | None = None) -> dict:
+    """Build the parse_dividends structure from {sym: [(ex_date, amount, prev_close)]} (self-test)."""
+    lines = ["symbol,ex_date,amount,prev_close,factor,source"]
+    for sym, rows in table.items():
+        for ex, amt, pc in rows:
+            lines.append(f"{sym},{ex},{amt!r},{pc!r},{1.0 - amt / pc!r},{label}")
+    div = parse_dividends(io.StringIO("\n".join(lines) + "\n"), label, through)
+    div.update(path=label, sha256=hashlib.sha256("\n".join(lines).encode()).hexdigest(), through=through)
+    return div
+
+
+def validate_dividends(div: dict, data: dict[str, dict[str, float]]) -> None:
+    """Check every event against the price cache; raise ValueError on the first mismatch.
+
+    The ex-date must be a row of the ETF's cache, the row before it must be the immediately
+    preceding SPY session, and the file's prev_close must equal that row's close within
+    DIV_PREV_CLOSE_TOL: the dividends file and the price cache must come from the same
+    split-adjusted bars. An event on or before an ETF's first cached row (no prior close in the
+    cache; it scales no cached close) or after its last row is marked and not checked."""
+    cal = sorted(data["SPY"])
+    cpos = {d: k for k, d in enumerate(cal)}
+    for sym in ETFS:
+        series = data[sym]
+        dates = sorted(series)
+        pos = {d: k for k, d in enumerate(dates)}
+        for ev in div["events"].get(sym, []):
+            e = ev["ex_date"]
+            if e <= dates[0]:
+                ev["status"] = "on or before the first cached row (scales no cached close)"
+                continue
+            if e > dates[-1]:
+                ev["status"] = "after the last cached row"
+                continue
+            where = f"{sym} ex-date {e} ({div.get('path', 'dividends')} line {ev['line']})"
+            if e not in pos:
+                raise ValueError(f"{where} is not a row of the {sym} price cache")
+            prev = dates[pos[e] - 1]
+            if e not in cpos or cpos[e] == 0 or cal[cpos[e] - 1] != prev:
+                raise ValueError(f"{where}: the cache row before it ({prev}) is not the preceding SPY "
+                                 f"session, so the ex-date is ambiguous")
+            if abs(series[prev] - ev["prev_close"]) > DIV_PREV_CLOSE_TOL + 1e-9:
+                raise ValueError(f"{where}: prev_close {ev['prev_close']} != cache close "
+                                 f"{series[prev]} on {prev}; build the dividends file from the same "
+                                 f"split-adjusted bars as the price cache (tools/dividends.py --split)")
+            ev.update(status="ok", prev_date=prev, cache_prev_close=series[prev])
+
+
+def dividend_adjust(series: dict[str, float], events: list[dict], asof: str) -> dict[str, float]:
+    """Multiplicative back-adjustment for the dividends actually paid.
+
+    AdjClose(t) = close(t) * prod of f_e over the ex-dates e with t < e <= asof, f_e = 1 - D_e/S(e-1).
+    Ex-dates after the as-of are not applied, so AdjClose(asof) = close(asof). The ratio of two
+    adjusted closes is the total return between them (dividend reinvested at the ex-date close)."""
+    used = sorted((ev["ex_date"], ev["factor"]) for ev in events if ev["ex_date"] <= asof)
+    out = {}
+    for d, c in series.items():
+        f = 1.0
+        for e, fe in used:
+            if d < e:
+                f *= fe
+        out[d] = c * f
+    return out
+
+
+def dividend_windows(m: dict) -> dict[str, str]:
+    """Earliest close each ETF's metrics use at this as-of: SPY the 252-session window start (252D
+    high; its MAs and pair bases are later), every other ETF its pair's 63-session base. Ex-dates
+    after this date and on or before the as-of move the metrics; earlier ones scale nothing used."""
+    w = {"SPY": m["cal"][-252]}
+    for key, (num, den) in PAIRS.items():
+        for sym in (num, den):
+            if sym != "SPY":
+                w[sym] = m[f"{key}_63d_base_date"]
+    return w
+
+
+def dividend_coverage_warnings(events: dict, windows: dict[str, str], asof: str) -> list[str]:
+    """Disclosure only (no confidence effect): spans longer than DIV_GAP_FACTOR nominal intervals with
+    no dividend in the file, from the last event at or before the window start (or the window start)
+    through the as-of. Such a span may mean a distribution missing from the file."""
+    out = []
+    for sym in ETFS:
+        lim = DIV_GAP_FACTOR * DIV_INTERVAL_DAYS[sym]
+        exs = [ev["ex_date"] for ev in events.get(sym, []) if ev["ex_date"] <= asof]
+        w0 = windows[sym]
+        before = [e for e in exs if e <= w0]
+        pts = [before[-1] if before else w0] + [e for e in exs if e > w0] + [asof]
+        for a, b in zip(pts, pts[1:]):
+            gap = (_dt.date.fromisoformat(b) - _dt.date.fromisoformat(a)).days
+            if gap > lim:
+                out.append(f"{sym} {a} to {b}: {gap} days with no dividend in the file (nominal "
+                           f"interval {DIV_INTERVAL_DAYS[sym]} days)")
+    return out
+
+
+def dividend_sources(evs: list[dict]) -> str:
+    """'label:tag + label:tag' provenance of a list of events (from the file's source column)."""
+    tags = []
+    for ev in evs:
+        for part in (ev.get("source") or "unlabelled").split(";"):
+            part = part.strip()
+            if part and part not in tags:
+                tags.append(part)
+    return " + ".join(tags) if tags else "unlabelled"
 
 
 # --------------------------------------------------------------------------------------
@@ -919,7 +1211,13 @@ def scored_series_defects(sources: dict, m: dict) -> list[dict]:
 
 def run(inp: dict, asof: str | None, prior_score: int, prior_asof: str,
         prior_components: dict | None, comparators: bool = True,
-        spy_dividends: dict | None = None) -> dict:
+        spy_dividends: dict | None = None, dividends: dict | None = None) -> dict:
+    """dividends: load_dividends output (every ETF must have rows; each event is checked against the
+    cache here with validate_dividends, which raises ValueError on a mismatch). When given, every ETF
+    is scored on closes adjusted for the dividends actually paid (official since 2026-12-12) and
+    r['adj'] carries the raw-close comparator; when None the tool scores raw closes exactly as
+    before 2026-12-12."""
+    check_dividend_args("dividends" if dividends is not None else None, spy_dividends)
     raw_data, sources = inp["data"], inp["sources"]
     audit = audit_dates(raw_data)
     asof = asof or audit["latest_common_asof"]
@@ -931,6 +1229,19 @@ def run(inp: dict, asof: str | None, prior_score: int, prior_asof: str,
     vix3m_dropped: list[str] = []
     if vix3m is not None:
         vix3m, vix3m_dropped = vix_on_equity_sessions(vix3m, equity_cal)
+    rawclose_data = data
+    if dividends is not None:
+        # Every ETF on closes adjusted for the dividends actually paid; VIX and VIX3M unchanged.
+        require_all_etfs(dividends, dividends.get("path", "dividends"))
+        validate_dividends(dividends, raw_data)
+        thr = dividends.get("through")
+        if thr and asof > thr:
+            raise ValueError(f"as-of {asof} is after --dividends-through {thr}: a dividend that went ex "
+                             f"after {thr} would be missing; rebuild the file with tools/dividends.py "
+                             f"through the as-of")
+        data = dict(data)
+        for sym in ETFS:
+            data[sym] = dividend_adjust(raw_data[sym], dividends["events"].get(sym, []), asof)
     m = compute_metrics(data, asof)
     term = term_structure(data["VIX"], vix3m, inp["vix3m_level"], m["cal"], asof)
     s = score(m, term["ratio"] if term else None)
@@ -960,15 +1271,39 @@ def run(inp: dict, asof: str | None, prior_score: int, prior_asof: str,
          "prior_components": prior_components, "delta": s["score"] - prior_score,
          "edge": rounding_edge(s["raw"], prior_score),
          "later_rows": rows_after_asof(raw_data, inp["vix3m"], asof, sources)}
-    r["div"] = spy_dividend_sensitivity(data, inp.get("spx"), m, term["ratio"] if term else None,
-                                        prior_score, spy_dividends)
+    r["adj"] = None
+    if dividends is None:
+        r["div"] = spy_dividend_sensitivity(data, inp.get("spx"), m, term["ratio"] if term else None,
+                                            prior_score, spy_dividends)
+    else:
+        # The legacy SPY trend-only sensitivity is superseded by the full adjustment.
+        r["div"] = None
+        m_rc = compute_metrics(rawclose_data, asof)
+        s_rc = score(m_rc, term["ratio"] if term else None)
+        win = dividend_windows(m)
+        applied = {sym: [ev for ev in dividends["events"].get(sym, []) if ev["ex_date"] <= asof]
+                   for sym in ETFS}
+        r["adj"] = {
+            "path": dividends.get("path"), "sha256": dividends.get("sha256"),
+            "through": dividends.get("through"),
+            "ignored": dividends.get("ignored", {}), "windows": win, "applied": applied,
+            "in_window": {sym: [ev for ev in applied[sym] if ev["ex_date"] > win[sym]] for sym in ETFS},
+            "coverage": dividend_coverage_warnings(dividends["events"], win, asof),
+            "rawclose": {"m": m_rc, "s": s_rc, "delta": s_rc["score"] - prior_score,
+                         "class": change_class(s_rc["score"] - prior_score)},
+            "prior_rawclose": prior_asof <= LAST_RAW_CLOSE_OFFICIAL_ASOF,
+        }
     r["conf_0917"] = None
     if comparators and asof != VALIDATION_0917["asof"]:
         try:
             r0 = run(inp, VALIDATION_0917["asof"], VALIDATION_0917["score"], VALIDATION_0917["asof"],
-                     None, comparators=False, spy_dividends=spy_dividends)
+                     None, comparators=False, spy_dividends=spy_dividends, dividends=dividends)
             r["conf_0917"] = r0["conf"]
             r["div_0917"] = r0["div"]
+            if r0["adj"] is not None:
+                r["adj_0917"] = {"raw": r0["s"]["raw"], "score": r0["s"]["score"],
+                                 "rawclose_raw": r0["adj"]["rawclose"]["s"]["raw"],
+                                 "rawclose_score": r0["adj"]["rawclose"]["s"]["score"]}
         except (ValueError, KeyError) as exc:  # e.g. cache too short to recompute 09-17
             r["conf_0917_error"] = str(exc)
     return r
@@ -985,14 +1320,18 @@ def _move(new: float, old: float) -> str:
 def drivers(r: dict) -> list[str]:
     m, s, t, pc = r["m"], r["s"], r["term"], r["prior_components"] or {}
     pa = r["prior_asof"]
+    adj = r.get("adj")
 
     def chg(key: str, label: str) -> tuple[str, float]:
         new = s[key]
+        # Trend and breadth depend on the price convention; volatility does not.
+        pa_ = (f"{pa} (prior on raw closes)" if adj is not None and adj["prior_rawclose"]
+               and key != "volatility" else pa)
         if key in pc:
             mv = _move(new, pc[key])
             if mv == "unchanged at":
-                return f"{label} unchanged at {fmt(new, 1)} vs {pa}", 0.0
-            return (f"{label} {mv} {fmt(pc[key], 1)} -> {fmt(new, 1)} vs {pa}",
+                return f"{label} unchanged at {fmt(new, 1)} vs {pa_}", 0.0
+            return (f"{label} {mv} {fmt(pc[key], 1)} -> {fmt(new, 1)} vs {pa_}",
                     TOP_WEIGHTS[key] * (new - pc[key]))
         return f"{label} {fmt(new, 1)}", 0.0
 
@@ -1052,6 +1391,8 @@ def triggers(r: dict) -> list[str]:
 def key_metrics(r: dict) -> list[str]:
     m, s, t = r["m"], r["s"], r["term"]
     a = m["asof"]
+    # Price-convention tag on every metric built from ETF closes (empty on a legacy raw-close run).
+    tg = "; dividend-adjusted" if r.get("adj") is not None else ""
     out = [
         f"VIX={fmt(m['vix'])} ({a} close; {r['sources']['vix_label']})",
         f"VIX_5D_CHANGE={fmt(m['vix_5d'], 2, True)}pct ({m['vix_5d_base_date']} {fmt(m['vix_5d_base'])} -> {a} close)",
@@ -1067,31 +1408,83 @@ def key_metrics(r: dict) -> list[str]:
         out += ["VIX3M=N/A (unavailable)", "VIX_VIX3M_RATIO=N/A (unavailable)"]
     out += [
         f"SPY_CLOSE={fmt(m['spy_close'])} ({a} close)",
-        f"SPY_50DMA={fmt(m['spy_50dma'])}; SPY_VS_50DMA={fmt(m['spy_vs_50dma'], 2, True)}pct ({a} close)",
-        f"SPY_200DMA={fmt(m['spy_200dma'])}; SPY_VS_200DMA={fmt(m['spy_vs_200dma'], 2, True)}pct ({a} close)",
+        f"SPY_50DMA={fmt(m['spy_50dma'])}; SPY_VS_50DMA={fmt(m['spy_vs_50dma'], 2, True)}pct ({a} close{tg})",
+        f"SPY_200DMA={fmt(m['spy_200dma'])}; SPY_VS_200DMA={fmt(m['spy_vs_200dma'], 2, True)}pct ({a} close{tg})",
         f"SPY_DRAWDOWN_252D={fmt(m['spy_drawdown_signed'], 2, True)}pct (high {fmt(m['spy_252_high'])} "
-        f"{m['spy_252_high_date']}; {a} close)",
+        f"{m['spy_252_high_date']}; {a} close{tg})",
     ]
     for k in PAIRS:
         out.append(f"{PAIR_LABEL[k].replace('/', '_')}_20D={fmt(m[f'{k}_20d'], 2, True)}pct "
-                   f"({m[f'{k}_20d_base_date']} to {a} close); "
-                   f"63D={fmt(m[f'{k}_63d'], 2, True)}pct ({m[f'{k}_63d_base_date']} to {a} close)")
+                   f"({m[f'{k}_20d_base_date']} to {a} close{tg}); "
+                   f"63D={fmt(m[f'{k}_63d'], 2, True)}pct ({m[f'{k}_63d_base_date']} to {a} close{tg})")
+    pr = ("; prior published on raw closes, see the raw-close comparator in NOTES"
+          if r.get("adj") is not None and r["adj"]["prior_rawclose"] else "")
     out += [
         f"VOLATILITY_COMPLACENCY_SCORE={fmt(s['volatility'], 1)} ({a} close)",
-        f"TREND_EXTENSION_SCORE={fmt(s['trend'], 1)} ({a} close)",
-        f"BREADTH_FRAGILITY_SCORE={fmt(s['breadth'], 1)} (SPHB/SPLV overheating adj +{s['sphb_adjustment']}; {a} close)",
-        f"RAW_SCORE={fmt(s['raw'], 3)} -> {s['score']} {band_label(s['score'])} ({a} close)",
+        f"TREND_EXTENSION_SCORE={fmt(s['trend'], 1)} ({a} close{tg})",
+        f"BREADTH_FRAGILITY_SCORE={fmt(s['breadth'], 1)} (SPHB/SPLV overheating adj +{s['sphb_adjustment']}; {a} close{tg})",
+        f"RAW_SCORE={fmt(s['raw'], 3)} -> {s['score']} {band_label(s['score'])} ({a} close{tg})",
         f"CHANGE_FROM_PRIOR={r['delta']:+d} from {r['prior_score']} ({r['prior_asof']} close; "
-        f"{change_class(r['delta'])})",
+        f"{change_class(r['delta'])}{pr})",
     ]
+    return out
+
+
+def _amt(x: float) -> str:
+    return format(x, ".10g")
+
+
+def adjusted_convention_notes(r: dict) -> list[str]:
+    """NOTES lines for the official dividend-adjusted convention: convention and source, the raw-close
+    comparator with its raw score, and any coverage warning."""
+    adj, s = r["adj"], r["s"]
+    rc = adj["rawclose"]
+    iw, win = adj["in_window"], adj["windows"]
+    groups: dict[str, list[str]] = {}
+    for sym in ETFS:
+        groups.setdefault(dividend_sources(iw[sym] or adj["applied"][sym]), []).append(sym)
+    src = "; ".join(f"{' '.join(syms)}: {lab}" for lab, syms in groups.items())
+    evs = "; ".join(f"{sym} " + ", ".join(f"{ev['ex_date']} {_amt(ev['amount'])}" for ev in iw[sym])
+                    for sym in ETFS if iw[sym])
+    bases = sorted({win[sym] for sym in ETFS if sym != "SPY"})
+    out = [(f"Price convention (official since {DIVIDEND_CONVENTION_DATE}, approved by Jason): every ETF "
+            f"({' '.join(ETFS)}) on closes adjusted for the dividends actually paid - each close before an "
+            f"ex-date on or before the as-of is multiplied by f = 1 - D/(close of the session before the "
+            f"ex-date), so SPY close/50DMA/200DMA/252D high and drawdown and both legs of every 20D/63D "
+            f"relative return are total-return based; VIX and VIX3M unadjusted. Dividends file "
+            f"{os.path.basename(adj['path'] or 'dividends')} (sha256 {(adj['sha256'] or '')[:12]}, "
+            + (f"through {adj['through']}" if adj["through"] else "coverage end not stated")
+            + f", tools/dividends.py format); sources by ETF - {src}. Ex-dates inside the active windows "
+            f"(SPY after {win['SPY']}, pairs after {', '.join(bases)}): {evs or 'none'}. Confidence formula "
+            f"unchanged: no spec deduction covers the adjustment.")]
+    d_raw = s["raw"] - rc["s"]["raw"]
+    ln = (f"Raw-close comparator (pre-{DIVIDEND_CONVENTION_DATE} convention, dividends omitted; not "
+          f"official): volatility {fmt(rc['s']['volatility'], 1)}, trend {fmt(rc['s']['trend'], 1)}, breadth "
+          f"{fmt(rc['s']['breadth'], 1)}, raw {fmt(rc['s']['raw'], 3)} -> {rc['s']['score']}, change "
+          f"{rc['delta']:+d} '{rc['class']}' from {r['prior_score']}; the adjustment moves raw "
+          f"{fmt(d_raw, 3, True)} (trend {fmt(rc['s']['trend'], 3)} -> {fmt(s['trend'], 3)}, breadth "
+          f"{fmt(rc['s']['breadth'], 3)} -> {fmt(s['breadth'], 3)}; volatility unchanged)")
+    if adj["prior_rawclose"]:
+        ln += (f"; the prior {r['prior_score']} ({r['prior_asof']} close) was published on raw closes, so "
+               f"{rc['delta']:+d} '{rc['class']}' is the same-convention change")
+    a0 = r.get("adj_0917")
+    if a0:
+        ln += (f"; on {VALIDATION_0917['asof']} the adjusted convention gives raw {fmt(a0['raw'], 3)} -> "
+               f"{a0['score']} (raw closes {fmt(a0['rawclose_raw'], 3)} -> {a0['rawclose_score']}; "
+               f"published {VALIDATION_0917['score']})")
+    out.append(ln + ".")
+    if adj["coverage"]:
+        out.append("Dividend coverage warning (disclosure only; a distribution may be missing from the "
+                   "file): " + "; ".join(adj["coverage"]) + ".")
     return out
 
 
 def notes(r: dict) -> list[str]:
     m, s, t, c, a = r["m"], r["s"], r["term"], r["conf"], r["audit"]
     cond, qual = condition_label(m, t)
+    adj = r.get("adj")
     out = [
-        GOVERNANCE_NOTE,
+        GOVERNANCE_NOTE if adj is None else GOVERNANCE_NOTE_ADJ,
         f"Condition {cond}{(' - ' + qual) if qual else ''}; technical posture {technical_posture(m)}; "
         f"driver type {driver_type(s['sides'])} (weighted excess risk complacency "
         f"{fmt(s['sides']['complacency'], 1)} vs stress {fmt(s['sides']['stress'], 1)}).",
@@ -1104,7 +1497,9 @@ def notes(r: dict) -> list[str]:
               f"'{e['alt_class']}' instead of {e['delta']:+d} '{e['class']}').")
         out.append(ln)
     dv = r.get("div")
-    if dv is not None:
+    if adj is not None:
+        out += adjusted_convention_notes(r)
+    elif dv is not None:
         src = ("confirmed amounts" if all(v == "confirmed" for v in dv["method"].values())
                else "estimated from the SPY/SPX close-ratio drop on each ex-date"
                + (f", daily ratio noise sd {fmt(dv['noise_sd_pct'], 2)}pp" if dv["noise_sd_pct"] else ""))
@@ -1125,8 +1520,12 @@ def notes(r: dict) -> list[str]:
         out.append("Price convention: raw closes, dividends omitted from SPY close/MAs/drawdown and from "
                    "all relative returns (continuity with the 2026-09-17 calibration); dividend "
                    "sensitivity not computable (no SPX series or confirmed SPY dividends supplied).")
-    out.append("Relative returns are exact ratio returns on common dates of both legs; ETF prices are "
-               "Robinhood daily bars.")
+    if adj is None:
+        out.append("Relative returns are exact ratio returns on common dates of both legs; ETF prices are "
+                   "Robinhood daily bars.")
+    else:
+        out.append("Relative returns are exact ratio returns of dividend-adjusted closes (total returns) on "
+                   "common dates of both legs; ETF prices are Robinhood daily bars.")
     if r["sources"]["vix"] == "FRED":
         out.append("VIX source is FRED VIXCLS for the whole 252-session lookback (provider change from "
                    "Robinhood bars; whole active lookback recalculated per splice rule).")
@@ -1205,8 +1604,15 @@ def notes(r: dict) -> list[str]:
     elif r.get("conf_0917_error"):
         out.append(f"Confidence method is new (2026-10-30, computed from inputs); {VALIDATION_0917['asof']} "
                    f"comparator not computable: {r['conf_0917_error']}.")
-    out.append("Methodology unchanged (fixed 40/30/30, subweights and anchors per 2026-08-24 handoff); "
-               "condition label reads 'materially below 0.90' as <=0.85 VIX/VIX3M.")
+    if adj is None:
+        out.append("Methodology unchanged (fixed 40/30/30, subweights and anchors per 2026-08-24 handoff); "
+                   "condition label reads 'materially below 0.90' as <=0.85 VIX/VIX3M.")
+    else:
+        out.append(f"Methodology change {DIVIDEND_CONVENTION_DATE} (approved by Jason): price convention raw "
+                   f"closes -> closes adjusted for the dividends actually paid (spec data_pipeline."
+                   f"adjusted_or_unadjusted_prices.official_convention_since_2026_12_12); fixed 40/30/30, "
+                   f"subweights and anchors per 2026-08-24 handoff unchanged; condition label reads "
+                   f"'materially below 0.90' as <=0.85 VIX/VIX3M.")
     return out
 
 
@@ -1248,8 +1654,17 @@ def csv_row(r: dict) -> str:
     ]
     for k in PAIRS:
         cols += [(f"{k}_20d_pct", fmt(m[f"{k}_20d"])), (f"{k}_63d_pct", fmt(m[f"{k}_63d"]))]
+    if r.get("adj") is None:
+        etf_note = "; ETFs Robinhood raw closes (dividends omitted)"
+    else:
+        rc = r["adj"]["rawclose"]["s"]
+        etf_note = (f"; ETFs Robinhood closes adjusted for the dividends actually paid (multiplicative; "
+                    f"{os.path.basename(r['adj']['path'] or 'dividends')} sha256 "
+                    f"{(r['adj']['sha256'] or '')[:12]}"
+                    + (f" through {r['adj']['through']}" if r["adj"]["through"] else "")
+                    + f"); raw-close comparator {fmt(rc['raw'], 3)} -> {rc['score']}")
     dn = (f"VIX {r['sources']['vix_label']}; VIX3M {r['sources']['vix3m_label']}"
-          + (f" dated {t['date']}" if t else "") + "; ETFs Robinhood raw closes (dividends omitted)")
+          + (f" dated {t['date']}" if t else "") + etf_note)
     cols += [("score_change", f"{r['delta']:+d}"), ("change_classification", change_class(r["delta"])),
              ("data_notes", dn)]
 
@@ -1317,6 +1732,37 @@ def print_summary(r: dict) -> None:
               f"trend {dv['trend']:.4f} raw {dv['raw']:.4f} -> {dv['score']} ({dv['delta']:+d} {dv['class']})")
     if r.get("div_0917"):
         print(f"  same adjustment on 2026-09-17: raw {r['div_0917']['raw']:.4f} -> {r['div_0917']['score']}")
+    adj = r.get("adj")
+    if adj is not None:
+        print(f"PRICE CONVENTION: closes adjusted for the dividends actually paid (official since "
+              f"{DIVIDEND_CONVENTION_DATE}); file {adj['path']} sha256 {adj['sha256']}; through "
+              f"{adj['through'] or 'not stated (--dividends-through not given)'}"
+              + (f"; ignored non-module symbols {adj['ignored']}" if adj["ignored"] else ""))
+        for sym in ETFS:
+            iw = adj["in_window"][sym]
+            prod = 1.0
+            for ev in iw:
+                prod *= ev["factor"]
+            print(f"  {sym:5s} window after {adj['windows'][sym]}: "
+                  + (", ".join(f"{ev['ex_date']} D {_amt(ev['amount'])} / {ev['prev_close']} "
+                               f"f {ev['factor']:.12f}" for ev in iw) or "no ex-date")
+                  + f"; cumulative factor on the window start {prod:.10f}"
+                  + f"; applied <= as-of {len(adj['applied'][sym])} [{dividend_sources(iw or adj['applied'][sym])}]")
+        rc = adj["rawclose"]
+        rs, rm = rc["s"], rc["m"]
+        print(f"  RAW-CLOSE COMPARATOR: volatility {rs['volatility']:.4f} trend {rs['trend']:.4f} breadth "
+              f"{rs['breadth']:.4f} raw {rs['raw']:.4f} -> {rs['score']} ({rc['delta']:+d} {rc['class']}); "
+              f"adjusted minus raw-close {s['raw'] - rs['raw']:+.4f}")
+        print(f"  raw-close SPY 50DMA {rm['spy_50dma']:.4f} ({fmt(rm['spy_vs_50dma'], 4, True)}%) 200DMA "
+              f"{rm['spy_200dma']:.4f} ({fmt(rm['spy_vs_200dma'], 4, True)}%) 252H {rm['spy_252_high']:.2f} "
+              f"DD {fmt(rm['spy_drawdown_signed'], 4, True)}%; pairs 20D/63D "
+              + ", ".join(f"{k} {fmt(rm[f'{k}_20d'], 4, True)}/{fmt(rm[f'{k}_63d'], 4, True)}" for k in PAIRS))
+        if adj["coverage"]:
+            print("  COVERAGE WARNING: " + "; ".join(adj["coverage"]))
+        if r.get("adj_0917"):
+            a0 = r["adj_0917"]
+            print(f"  2026-09-17 on this convention: raw {a0['raw']:.4f} -> {a0['score']} (raw closes "
+                  f"{a0['rawclose_raw']:.4f} -> {a0['rawclose_score']})")
     for lr in r["later_rows"]:
         print(f"Row after as-of {lr['date']}: present {lr['have']}; absent {lr['lack']}; FRED last {lr['fred_last']}")
     print(f"VIX prints dropped (non-equity sessions): VIX {r['vix_dropped']}; VIX3M {r['vix3m_dropped']}")
@@ -1353,7 +1799,17 @@ def _synthetic_m(**kw) -> dict:
     return m
 
 
-def self_test(cache: str, vix_csv: str | None, vix3m_csv: str | None) -> int:
+def _refuses(fn) -> bool:
+    """True when fn() raises ValueError (a refusal)."""
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
+
+
+def self_test(cache: str, vix_csv: str | None, vix3m_csv: str | None,
+              dividends_path: str | None = None, dividends_through: str | None = None) -> int:
     fails = 0
 
     def check(cond: bool, msg: str) -> None:
@@ -1469,6 +1925,60 @@ def self_test(cache: str, vix_csv: str | None, vix3m_csv: str | None) -> int:
               f"09-17 published metrics -> {k} {pub[k]:.2f} vs published {v['components'][k]}")
     check(pub["score"] == v["score"], f"09-17 published metrics -> score {pub['score']} == {v['score']}")
 
+    # 5b. Dividend adjustment (official convention since 2026-12-12): synthetic unit test, no data.
+    #     Closes 100, 101, 100, 102, 103, 104; SPY pays 1.00 (ex 01-07, prior close 101) and 0.51
+    #     (ex 01-09, prior close 102); QQQ is not a module ETF and is ignored.
+    sd = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12"]
+    num = dict(zip(sd, [100.0, 101.0, 100.0, 102.0, 103.0, 104.0]))
+    hdr = "symbol,ex_date,amount,prev_close,factor,source\n"
+    syn = parse_dividends(io.StringIO(hdr + "SPY,2026-01-07,1.0,101.0,0.990099009901,synthetic\n"
+                                      "SPY,2026-01-09,0.51,102.0,0.995000000000,synthetic\n"
+                                      "QQQ,2026-01-07,0.5,100.0,0.995000000000,synthetic\n"), "synthetic")
+    f1, f2 = 1.0 - 1.0 / 101.0, 1.0 - 0.51 / 102.0
+    ev = syn["events"]["SPY"]
+    check(syn["ignored"] == {"QQQ": 1} and [e["ex_date"] for e in ev] == ["2026-01-07", "2026-01-09"]
+          and ev[0]["factor"] == f1 and ev[1]["factor"] == f2,
+          "dividends CSV: module ETFs kept, QQQ ignored, factor 1 - D/S(e-1) at full precision")
+    adj = dividend_adjust(num, ev, "2026-01-12")
+    want = {"2026-01-05": 100.0 * f1 * f2, "2026-01-06": 101.0 * f1 * f2, "2026-01-07": 100.0 * f2,
+            "2026-01-08": 102.0 * f2, "2026-01-09": 103.0, "2026-01-12": 104.0}
+    check(all(abs(adj[d] - want[d]) < 1e-12 for d in sd),
+          "every close before an ex-date (on or before the as-of) is multiplied by its f; as-of close unchanged")
+    check(abs(adj["2026-01-06"] - 99.5) < 1e-12 and abs(adj["2026-01-07"] - 99.5) < 1e-12,
+          "a price drop equal to the dividend is a zero total return (101 -> 100 with D 1.00: 99.50 -> 99.50)")
+    adj8 = dividend_adjust(num, ev, "2026-01-08")
+    check(abs(adj8["2026-01-05"] - 100.0 * f1) < 1e-12 and adj8["2026-01-08"] == 102.0
+          and adj8["2026-01-09"] == 103.0, "an ex-date after the as-of is not applied (as-of 01-08 ignores 01-09)")
+    check(abs(rel_return(adj["2026-01-07"], adj["2026-01-06"], 50.0, 50.0)) < 1e-12
+          and abs(rel_return(num["2026-01-07"], num["2026-01-06"], 50.0, 50.0) + 100.0 / 101.0) < 1e-12,
+          "relative return across the ex-date vs a flat leg: 0.00% adjusted, -0.99% on raw closes")
+    vdata = {sym: dict(num) for sym in ETFS}
+    good = dividends_from_table({"SPY": [("2026-01-07", 1.0, 101.0)], "RSP": [("2026-01-05", 0.2, 99.0)]},
+                                "synthetic")
+    validate_dividends(good, vdata)
+    check(good["events"]["SPY"][0]["status"] == "ok" and good["events"]["SPY"][0]["prev_date"] == "2026-01-06"
+          and not good["events"]["RSP"][0]["status"] == "ok",
+          "validation: ex-date and prior-session close match the cache; an ex-date on the first row is marked")
+    check(_refuses(lambda: validate_dividends(dividends_from_table({"SPY": [("2026-01-07", 1.0, 101.5)]}, "t"),
+                                              vdata)),
+          "refuses a prev_close that differs from the cache close of the session before the ex-date")
+    check(_refuses(lambda: validate_dividends(dividends_from_table({"SPY": [("2026-01-10", 1.0, 101.0)]}, "t"),
+                                              vdata)), "refuses an ex-date that is not a cache session")
+    check(_refuses(lambda: parse_dividends(io.StringIO(hdr + "SPY,2026-01-07,1.0,101.0,0.9901,x\n"), "t")),
+          "refuses a factor column that disagrees with 1 - amount/prev_close")
+    check(_refuses(lambda: parse_dividends(io.StringIO(hdr + 2 * "SPY,2026-01-07,1.0,101.0,0.990099009901,x\n"),
+                                           "t")), "refuses a duplicate (symbol, ex_date) row")
+    check(_refuses(lambda: parse_dividends(io.StringIO("symbol,ex_date,amount\nSPY,2026-01-07,1.0\n"), "t")),
+          "refuses a file without prev_close and factor columns")
+    check(_refuses(lambda: parse_dividends(io.StringIO(hdr + "SPY,20260107,1.0,101.0,0.990099009901,x\n"), "t")),
+          "refuses an ex_date that is not YYYY-MM-DD (it would not compare with cache dates)")
+    check(_refuses(lambda: parse_dividends(io.StringIO(hdr + "SPY,2026-01-07,1.0,101.0,0.990099009901,x\n"),
+                                           "t", through="2026-01-06")),
+          "refuses a row dated after --dividends-through")
+    check(_refuses(lambda: require_all_etfs(syn, "t")), "refuses a file with no rows for a module ETF")
+    check(_refuses(lambda: check_dividend_args("dividends.csv", "2026-09-18:1.888834")),
+          "refuses --dividends together with the legacy --spy-dividends")
+
     # 6. Recompute 09-17 from the raw cache (and FRED files when supplied) and compare.
     if not cache or not os.path.isdir(cache):
         print("FAIL --cache DIR (or SENTIMENT_TECH_CACHE) is required for the 09-17 data validation")
@@ -1515,6 +2025,57 @@ def self_test(cache: str, vix_csv: str | None, vix3m_csv: str | None) -> int:
     s_nr = score(m, None)
     print(f"INFO 09-17 renormalized (no VIX3M) would give volatility {s_nr['volatility']:.2f}, score "
           f"{s_nr['score']} (raw {s_nr['raw']:.3f}) vs five-subweight {s['score']}")
+
+    # 7. Adjusted-mode regression on this same 09-17 data (official convention since 2026-12-12):
+    #    the actual dividends inside the 09-17 windows (DIVIDENDS_0917) against ADJ_0917_PIN.
+    d0917 = dividends_from_table(DIVIDENDS_0917, "DIVIDENDS_0917")
+    try:
+        validate_dividends(d0917, inp["data"])
+        d_ok = all(e.get("status") == "ok" for evs in d0917["events"].values() for e in evs)
+    except ValueError as exc:
+        print(f"INFO {exc}")
+        d_ok = False
+    check(d_ok, "pinned 09-17 dividends: every ex-date is a cache session and every prev_close equals "
+                "the cache close of the session before it")
+    pin = ADJ_0917_PIN
+    if d_ok:
+        ra = run(inp, v["asof"], v["score"], v["asof"], v["components"], dividends=d0917)
+        sa, ma = ra["s"], ra["m"]
+        eff = sa["raw"] - s["raw"]
+        check(sa["volatility"] == s["volatility"] and ma["vix"] == m["vix"],
+              "adjusted mode leaves VIX and the volatility component unchanged")
+        check(ma["spy_close"] == m["spy_close"],
+              "adjusted mode: the as-of SPY close is the actual close (later ex-dates not applied)")
+        check(ra["adj"]["rawclose"]["s"]["raw"] == s["raw"] and ra["div"] is None,
+              "adjusted mode: raw-close comparator equals the raw-close run; legacy sensitivity off")
+        for k in ("trend", "breadth"):
+            check(abs(sa[k] - pin[k]) <= ADJ_PIN_TOL,
+                  f"09-17 adjusted {k} {sa[k]:.6f} == pinned {pin[k]} (tol {ADJ_PIN_TOL})")
+        check(abs(eff - pin["raw_effect"]) <= ADJ_PIN_TOL,
+              f"09-17 dividend effect on raw {eff:+.6f} == pinned {pin['raw_effect']:+} (tol {ADJ_PIN_TOL})")
+        for k, pv in pin["metrics"].items():
+            check(abs(ma[k] - pv) <= ADJ_PIN_TOL, f"09-17 adjusted {k} {ma[k]:+.6f} == pinned {pv:+} "
+                                                 f"(tol {ADJ_PIN_TOL})")
+        check(sa["score"] == v["score"],
+              f"09-17 adjusted -> score {sa['score']} (raw {sa['raw']:.3f}) == published {v['score']}")
+        check(_refuses(lambda: run(inp, v["asof"], v["score"], v["asof"], None, comparators=False,
+                                   dividends=dividends_from_table(DIVIDENDS_0917, "t", through="2026-09-16"))),
+              "refuses an as-of after --dividends-through (09-17 against a file through 2026-09-16)")
+        print(f"INFO 09-17 adjusted: volatility {sa['volatility']:.4f} trend {sa['trend']:.4f} breadth "
+              f"{sa['breadth']:.4f} raw {sa['raw']:.4f} -> {sa['score']} (raw closes {s['raw']:.4f} -> "
+              f"{s['score']}; effect {eff:+.4f}); confidence {ra['conf']['value']} (raw closes "
+              f"{r['conf']['value']}); pins exclude the VIX-dependent volatility component")
+        if dividends_path:
+            try:
+                dfile = load_dividends(dividends_path, dividends_through)
+                validate_dividends(dfile, inp["data"])
+                rf = run(inp, v["asof"], v["score"], v["asof"], v["components"], dividends=dfile)
+                same = all(abs(rf["s"][k] - sa[k]) <= 1e-9 for k in ("volatility", "trend", "breadth", "raw"))
+                why = ""
+            except (OSError, ValueError) as exc:
+                same, why = False, f" ({exc})"
+            check(same, f"--dividends {os.path.basename(dividends_path)} reproduces the pinned 09-17 adjusted "
+                        f"regression (same events inside the 09-17 windows){why}")
     print(f"\n{'ALL PASS' if fails == 0 else f'{fails} FAILURE(S)'}")
     return 0 if fails == 0 else 1
 
@@ -1550,22 +2111,57 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--prior-asof", default=VALIDATION_0917["asof"])
     ap.add_argument("--prior-components", default="69.3,52.5,64.8",
                     help="prior volatility,trend,breadth components (published 2026-09-17 default)")
+    ap.add_argument("--dividends",
+                    help="OFFICIAL since 2026-12-12: dividends CSV from tools/dividends.py "
+                         "(symbol,ex_date,amount,prev_close,factor,source); every ETF is scored on closes "
+                         "adjusted for the dividends actually paid. Without it the tool scores raw closes "
+                         "(the pre-2026-12-12 convention)")
+    ap.add_argument("--dividends-through",
+                    help="optional with --dividends: the last session of the bars the dividends file was "
+                         "built from (tools/dividends.py report 'last'); the tool then refuses an as-of "
+                         "after it and any row dated after it (Quant Risk requires the same date)")
     ap.add_argument("--spy-dividends",
-                    help="confirmed SPY dividends for the sensitivity, DATE:AMOUNT[,DATE:AMOUNT...] "
-                         "(ex-dates); default estimates them from the cached SPX series")
+                    help="LEGACY, raw-close runs only (refused with --dividends): confirmed SPY dividends "
+                         "for the SPY trend-only sensitivity, DATE:AMOUNT[,DATE:AMOUNT...] (ex-dates); "
+                         "default estimates them from the cached SPX series")
     ap.add_argument("--csv-out", help="write the one-row CSV here")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
+    if a.dividends is not None and not a.dividends.strip():
+        ap.error("--dividends needs a file path")
+    if a.dividends_through is not None:
+        if not a.dividends:
+            ap.error("--dividends-through needs --dividends")
+        if not is_iso_date(a.dividends_through):
+            ap.error(f"--dividends-through must be a YYYY-MM-DD date, got {a.dividends_through!r}")
+    try:
+        check_dividend_args(a.dividends, a.spy_dividends)
+    except ValueError as exc:
+        ap.error(str(exc))
     if a.self_test:
-        return self_test(a.cache, a.vix_csv, a.vix3m_csv)
+        return self_test(a.cache, a.vix_csv, a.vix3m_csv, a.dividends, a.dividends_through)
     if not a.cache:
         ap.error("--cache is required")
     if not a.vix_csv:
         print("WARNING: no --vix-csv; scoring VIX from Robinhood bars (known misdated bar 2026-10-21)",
               file=sys.stderr)
     inp = load_inputs(a.cache, a.vix_csv, a.vix3m_csv, a.vix3m)
-    r = run(inp, a.asof, a.prior_score, a.prior_asof, _parse_components(a.prior_components),
-            spy_dividends=_parse_dividends(a.spy_dividends))
+    if a.dividends:
+        try:
+            div = load_dividends(a.dividends, a.dividends_through)
+            validate_dividends(div, inp["data"])
+        except (OSError, ValueError) as exc:
+            print(f"REFUSED --dividends {a.dividends}: {exc}", file=sys.stderr)
+            return 2
+        try:
+            r = run(inp, a.asof, a.prior_score, a.prior_asof, _parse_components(a.prior_components),
+                    dividends=div)
+        except ValueError as exc:
+            print(f"REFUSED: {exc}", file=sys.stderr)
+            return 2
+    else:
+        r = run(inp, a.asof, a.prior_score, a.prior_asof, _parse_components(a.prior_components),
+                spy_dividends=_parse_dividends(a.spy_dividends))
     print_summary(r)
     print("\n```")
     print(packet(r))

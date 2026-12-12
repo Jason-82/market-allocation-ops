@@ -81,6 +81,22 @@ latest_user_supplied_state:
         nominal_ERP: "-1.32%"
         market_cap_to_GDP: "240.04%"
 
+  pending_work_2026_12_12:
+    jason_decisions:
+      valuation_interim: "Keep the last verified 85 (2026-11-19 close) with a conspicuous stale-data warning, blend labelled PROVISIONAL; review no later than the first run in January 2027."
+      shiller_route: "Approved for build and verification. Built on branch claude/valuation-shiller-reader (session 01GvzHWC...; results file supervisor/plans/2026-12-12-valuation-shiller-results.md on that branch): Shiller-based Valuation 84 at the 2026-12-11 close. The switch is NOT official until Jason approves the side-by-side."
+      dividend_adjustment: "Approved: Quant and Sentiment use closes adjusted for the dividends actually paid, applied fully and identically in both modules (tools/dividends.py builds the dividend file from Robinhood split vs split+dividend daily bars)."
+      drop_trigger_rule: "Undecided. Jason's 2026-12-12 message was cut off after 'I'm not sure yet about the drop trigger rule, but'."
+    dividend_adjustment_status: |
+      IMPLEMENTED in the commit that added this note, but the blind re-implementation and the adversarial
+      audit have NOT run yet: the account hit its spend limit on 2026-12-12 mid-workflow. Until a later
+      commit records both verifications here, official runs stay on the legacy raw-close mode: do NOT pass
+      --dividends to tools/quant_risk.py or tools/sentiment_technicals.py in an official run.
+      Implementer checks (not independent): Quant 12-09 adjusted composite 0.924879 (92.4879 -> 92,
+      confidence 88), legacy mode byte-identical, self-test 123/0; Sentiment 12-09 raw 43.584295 -> 44
+      (confidence 87), legacy byte-identical, self-test 109/0 (110 with --dividends).
+    environment: "New personal environment market-allocation-ops (fred.stlouisfed.org, www.multpl.com, www.ssga.com, shillerdata.com, img1.wsimg.com). Run future sessions there so the Valuation tool can reach Shiller's file; the Default environment cannot."
+
   latest_supervisor_result:
     asof: "2026-12-10 report date (official closes 2026-12-09, the FOMC decision day; the 2026-12-10 session was open at run time)"
     run_type: "Seventh Supervisor self-run, after the 25bp hike to 4.00-4.25% (2026-12-09, 12-0) and the November CPI (2026-12-10). FRED data cutoff about 13:07 CT 2026-12-10."
