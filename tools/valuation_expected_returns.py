@@ -184,7 +184,8 @@ ANCHOR_ROWS = {
     "cape": [(None, 37.14), (1999, 40.57), (2000, 43.77)],
     "pe": [(1998, 24.29), (2020, 24.88), (None, 25.01), (None, 25.37), (None, 25.93), (None, 27.55)],
     "ey": [(2003, 3.18), (2025, 3.55), (2009, 1.41)],
-    "erp": [(2003, 0.868571), (2025, 1.079048), (2009, 1.1075), (2001, 1.54)],
+    # 2001: "1.54" was recorded from the rounding-edge up-step display, which rounds UP (_ceil).
+    "erp": [(2003, 0.868571), (2025, 1.079048), (2009, 1.1075), (2001, 1.54, "ceil2")],
 }
 
 
@@ -825,7 +826,8 @@ def rounding_edge(hist, cur, forecasts, asof, comp, unrounded, score, spx):
         vals = [hist[hk]["hist_max"]] if isinstance(hist[hk], dict) else [v for _, v in hist[hk]]
         c = cur[hk]
         higher, lower = [v for v in vals if v > c], [v for v in vals if v <= c]
-        for direction, thr, probe in (("up", min(higher) if higher else None, lambda t: t),
+        up_eps = 1e-9 if isinstance(hist[hk], dict) else 0.0  # P/S bound is strict: cur > max
+        for direction, thr, probe in (("up", min(higher) if higher else None, lambda t: t + up_eps),
                                       ("down", max(lower) if lower else None, lambda t: t - 1e-9)):
             if thr is None:
                 out["percentile_steps"].append({"metric": label, "direction": direction, "threshold": None})
@@ -1072,11 +1074,17 @@ def compute_shiller(cache, shiller_path, facts, asof=None, shiller_meta=None):
     em = _month_end(dt.date(*sc["e_month"], 1))
     if em > asof:
         raise SystemExit(f"Shiller earnings month {em} is after ASOF {asof}")
-    if shiller_meta and shiller_meta.get("last_modified"):
-        import email.utils
-        lm = email.utils.parsedate_to_datetime(shiller_meta["last_modified"]).date()
-        if lm > asof:
-            raise SystemExit(f"Shiller file last modified {lm}, after ASOF {asof}: not available at the close")
+    if not shiller_meta or not shiller_meta.get("last_modified") or not shiller_meta.get("sha256"):
+        raise SystemExit("Shiller route needs --shiller-meta with last_modified and sha256 (file-date gate, provenance)")
+    import hashlib
+    with open(shiller_path, "rb") as fh:
+        raw = fh.read()
+    if hashlib.sha256(raw).hexdigest() != shiller_meta["sha256"] or len(raw) != shiller_meta.get("size", len(raw)):
+        raise SystemExit("Shiller file sha256/size does not match --shiller-meta: provenance would describe another file")
+    import email.utils
+    lm = email.utils.parsedate_to_datetime(shiller_meta["last_modified"]).date()
+    if lm > asof:
+        raise SystemExit(f"Shiller file last modified {lm}, after ASOF {asof}: not available at the close")
 
     def last_on_or_before(series, d):
         ds = [x for x in series if x <= d]
@@ -1219,7 +1227,7 @@ def packet_shiller(r):
         "- SP500_PSales at or below 3.0 together with SPY FY1 P/E at or below 19 (lower risk); P/S at or above 4.0 (higher risk)",
         "- ERP_Nominal at or above +0.5pp (+1.0pp strong repair) or blended 10Y forecast above ~6.5% nominal (lower risk); ERP_Nominal at or below -1.5pp or blended forecast at or below ~3.5% (higher risk)",
         "KEY_METRICS:",
-        f"- CAPE10={c['cape']['value']:.2f} ({a} close {r['close']:.2f} / E10 {sc['e10']:.4f}, mean real earnings {w0}..{w1} in {cpim} CPI dollars; pct {c['cape']['percentile']:.1f}, {c['cape']['count']}/{c['cape']['N']}, {c['cape']['first_year']}-{c['cape']['last_hist_year']}+current); Shiller's own CAPE {lcape:.2f} ({ly}-{lm:02d}, price {lp:.2f})",
+        f"- CAPE10={c['cape']['value']:.2f} ({a} close {r['close']:.2f} / E10 {sc['e10']:.4f}, mean real earnings {w0}..{w1} in {cpim} CPI dollars; pct {c['cape']['percentile']:.1f}, {c['cape']['count']}/{c['cape']['N']}, {c['cape']['first_year']}-{c['cape']['last_hist_year']}+current); Shiller's own CAPE {lcape:.2f} ({ly}-{lm:02d}) uses his price {lp:.2f} and window t-120..t-1 skipping blank months; rescaled to this close it is {lcape * r['close'] / lp:.2f}",
         f"- SP500_PE_TTM={c['trailing_pe']['value']:.2f} ({a} close / Shiller E {sc['e']:.4f}, {em}; pct {c['trailing_pe']['percentile']:.1f}, {c['trailing_pe']['count']}/{c['trailing_pe']['N']}, {c['trailing_pe']['first_year']}-{c['trailing_pe']['last_hist_year']}+current)",
         f"- SP500_PSales={psc['value']:.2f} ({a} close / Multpl sales/share {PS_FROZEN['sales_per_share']:.2f}, 12m ending {den['sales_end']}, {den['sales_age_months']:.1f} months lagged; {ps_pct}"
         + (f", {psc['count']}/{psc['N']}" if not psc.get("neutral") else "") + ")",
@@ -1268,6 +1276,15 @@ def packet_shiller(r):
         steps.append(f"{st['metric']} {'>=' if up_ else '<'} {rnd(st['threshold'], 2):.2f} [{eq}] -> {st['unrounded']:.4f} -> {st['score']}"
                      + (" FLIP" if st["flips"] else ""))
     lines.append("- Nearest percentile steps (each alone): " + "; ".join(steps) + ".")
+    if edge["forecast_thresholds"]:
+        def thr(t):
+            u_ = (f"<= {_floor(t['flip_up_if_at_or_below'], 3):.3f}% -> {score + 1}" if t["flip_up_if_at_or_below"] is not None
+                  else f"no midpoint reaches {score + 1}")
+            d_ = (f"> {_ceil(t['flip_down_if_above'], 3):.3f}% -> {score - 1}" if t["flip_down_if_above"] is not None
+                  else f"no midpoint reaches {score - 1}")
+            return f"{t['provider']} (scored {t['midpoint']:.2f}%) {u_}, {d_}"
+        lines.append("- Forecast-midpoint flip thresholds (one provider moved, others fixed): "
+                     + "; ".join(thr(t) for t in edge["forecast_thresholds"]) + ".")
     for f_ in r["flags"]:
         lines.append(f"- Flag: {f_}.")
     for s_ in r["stale"]:
@@ -1318,11 +1335,12 @@ def anchor_report(hist):
             out.append({"metric": metric, "anchor": val, "anchor_year": year, "shiller_year": y,
                         "shiller": rows.get(y), "match": rows.get(y) == val})
     erp = {y: t for y, t, _t10, _ey in hist["erp"]}
-    for year, val in ANCHOR_ROWS["erp"]:
+    for year, val, *how in ANCHOR_ROWS["erp"]:
         got = erp.get(year)
         places = len(repr(val).split(".")[1])
+        shown = None if got is None else (_ceil(got, 2) if how == ["ceil2"] else round(got, places))
         out.append({"metric": "erp", "anchor": val, "anchor_year": year, "shiller_year": year,
-                    "shiller": got, "match": got is not None and round(got, places) == val})
+                    "shiller": got, "match": shown == val})
     return out
 
 
@@ -1773,6 +1791,20 @@ def self_test(cache, shiller=None):
             assert abs(edge["distance_up"] + edge["distance_down"] - 1.0) < 1e-9
             for s in edge["scenarios"] + [p for p in edge["percentile_steps"] if p.get("threshold") is not None]:
                 assert s["score"] == round_half_up(s["unrounded"]) and s["flips"] == (s["score"] != sc)
+            for t in edge["forecast_thresholds"]:
+                i = next(j for j, f in enumerate(fc) if f["provider"] == t["provider"])
+                for m, want in ((t["flip_up_if_at_or_below"], sc + 1), (t["flip_down_if_above"], sc - 1)):
+                    if m is None:
+                        continue
+                    probe = m - 1e-6 if want > sc else m + 1e-6
+                    fc2 = [dict(f, low=probe, high=probe) if j == i else f for j, f in enumerate(fc)]
+                    assert score_components(hist, case["current"], fc2, asof_d)[2] == want, (d, t, want)
+        # The P/S cliff must be reported as a flip when P/S sits at or below the bound.
+        cur_low = dict(REGRESSION_1119["current"], ps=3.30)
+        comp, unr, sc = score_components(hist, cur_low, REGRESSION_1119["forecasts"], dt.date(2026, 11, 19))
+        edge = rounding_edge(hist, cur_low, REGRESSION_1119["forecasts"], dt.date(2026, 11, 19), comp, unr, sc, 1.0)
+        up_ps = next(p for p in edge["percentile_steps"] if p["metric"] == "SP500_PSales" and p["direction"] == "up")
+        assert comp["price_to_sales"]["risk"] == NEUTRAL_RISK and up_ps["flips"], up_ps
         print("Shiller-route rounding-edge checks: PASS")
     if not os.path.exists(os.path.join(cache, TABLES["cape"])):
         if not ran:

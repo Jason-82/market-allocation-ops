@@ -48,9 +48,17 @@ Target 3, anchor rows from committed Multpl-based packets against Shiller's Janu
 | P/E | 25.37 / 25.93 / 27.55 | 1895: 25.37; 1992: 25.93; 2001: 27.55 | yes | years inferred by value |
 | EY | 3.18 (2003), 3.55 (2025), 1.41 (2009) | 3.18, 3.55, 1.41 | yes | |
 | ERP row | 0.868571 (2003), 1.079048 (2025), 1.1075 (2009) | the same to 6 dp | yes | |
-| ERP step | 1.54 (2001) | **1.530952** (EY 2001 = 3.63, i.e. 3.6297) | differs | Multpl's EY 2001 row was 3.62 |
+| ERP step | 1.54 (2001) | 1.530952 (EY 2001 = 3.63) | yes | The "1.54" came from the rounding-edge up-step display, which rounds up (`_ceil`). 1.530952 displays as 1.54, while 3.62 would have displayed 1.55. The first draft of this file said "differs"; the audit corrected it |
 
-None of these differences changes any count in the three reconciliation cases.
+None of these differences changes any count in the three reconciliation cases, or at 12-11 (the audit checked the margins).
+
+Anchors with no recorded year are matched to the nearest Shiller value, so "same" for those is weak evidence.
+
+The 11-19 case passes under half-up, half-even, truncated and unrounded history alike, so the data do not discriminate
+the 2-decimal rounding convention. Only the `round2` unit test pins it. The windows are discriminated: 1881 start,
+convention B, December rows and February rows all fail the targets.
+
+The 09-17 case is thin: 0.0645 below its flip, with ERP 0.009 below the 2025 row and CAPE 0.03 above the 1999 row.
 
 ## 3. Side-by-side at the latest completed close, 2026-12-11
 
@@ -128,6 +136,10 @@ These are disclosed, and nothing in them changes the score.
   - Convention B, keeping the 2026 January row: 82.7228 → 83.
   - ERP tightness reaching the 2003 row at +0.87pp, i.e. 10y ≥ 5.06% (+12bp): 84.6453 → 85.
   - ERP tightness below the 2024 row at +0.068pp, i.e. 10y below about 4.25% (−68bp): 82.7934 → 83.
+- **Forecast midpoints,** each moved alone:
+  - RA (scored 3.30%): ≤ 1.651% → 85, > 3.739% → 83;
+  - Vanguard (5.80%): ≤ 4.550% → 85, > 6.151% → 83;
+  - Schwab (5.90%): ≤ 4.650% → 85, > 6.251% → 83.
 - **Holds:**
   - CAPE ≥ 36.94 (SPX 7097.29, +0.44%, this ratio alone): 83.9129 → 84.
   - P/E ≥ 24.29 (SPX 7178.14, +1.58%): 83.8475 → 84.
@@ -135,7 +147,12 @@ These are disclosed, and nothing in them changes the score.
   - CAPE from 1881: 84.
 - **A real SPX move shifts every ratio at once.**
   - At about +0.44% CAPE gains a row (+0.19); at +1.58% P/E also gains one (+0.13); and ERP gains a row near +2.97%.
-  - All three together give 84.97, so a rally of about 3% would take (C) to 85.
+  - All three together give 84.97, so a rally of about 3% (SPX ≥ 7276.74) would take (C) to 85.
+  - Whole-market path on the way down (from the audit, which moves every ratio together):
+    - SPX −1.34% (6971.48) → 83, as P/E crosses the 23.73 and 23.59 rows together with CAPE;
+    - SPX ≤ −3.19% → about 78, the P/S cliff;
+    - 10y ≤ 4.25% → 83. The threshold is 4.2503%, so a 4.25 print itself flips; the packet's "< 4.25" is the
+      safe-side rounded bound.
 
 ## 4. Multiplier effect at the 2026-12-10 module mix
 
@@ -190,7 +207,50 @@ catch-up split; blended robo cash 6.77%.
   The blind also flagged as spec ambiguities: CPI basis (§3 notes), the Shiller window vs "120 most recent months",
   unrounded current values and the DGS10 January mean, RA 3.3 vs the 3.2 fallback, and Schwab's 12-month flag date.
   None changes a count.
-- **Adversarial audit:** pending at the time of this commit; its findings are appended below when it reports.
+- **Adversarial audit:** a separate agent with full code access. It could not refute the 12-11 reading (its own
+  xlrd-based blind also gives 83.7193 with the same counts), any reconciliation target, or the absence of loosened
+  tolerances.
+  - **Confirmed sound:**
+    - full parity with xlrd;
+    - RK decoding against xlrd on 300,000 random values;
+    - every SST CONTINUE split case;
+    - DIFAT on a 7.6 MB synthetic file;
+    - link selection.
+  - **Multpl path:** run on a synthetic Multpl cache, it is identical before and after the change, except column
+    widths and the ERP up-probe fix. The audit judged that fix genuine: the old code printed "-> 83.7193 -> 84" where
+    the end-to-end result is 84.6453 → 85.
+
+  Its findings, and what was done about each (all fixed in a follow-up commit; no score, window or tolerance changed):
+  1. **F1 (medium). P/S cliff hidden.** With P/S at or below 3.35, the rounding-edge "up" step probed exactly 3.35.
+     The bound is strict (> 3.35), so the +5-point cliff was not reported as a flip. **Fixed:** the probe now steps
+     just above the bound, and the self-test asserts the cliff is reported.
+  2. **F2 (medium). Forecast thresholds missing.** The Shiller packet omitted the forecast-midpoint flip thresholds,
+     and the self-test did not check them end to end. **Fixed:** both added; the thresholds are in section 3.
+  3. **F3 (medium). File-date gate skippable.** The "file dated on or before ASOF" gate only ran when
+     `--shiller-meta` was passed. Without it, ASOF 2026-12-02 scored 86 on a file dated 12-04. **Fixed:** the Shiller
+     route now requires `--shiller-meta`.
+  4. **F4 (medium/low). Provenance unchecked.** The `--shiller-meta` sha256 and size were never checked against the
+     scored file. **Fixed:** a mismatch now fails the run.
+  5. **F5 (low/medium). Spurious anchor flag.** The 2001 ERP anchor was flagged as differing, and this file's first
+     draft wrongly concluded that Multpl's EY row was 3.62. **Fixed:** the anchor is compared with the display rounding
+     it was recorded under, and section 2 is corrected.
+  6. **F6 (low). Rounding convention untested by data.** The 2-decimal rounding is not discriminated by the data.
+     **Disclosed** in section 2, not changed.
+  7. **F7 (low). Unexplained CAPE gap.** The packet printed Shiller's own CAPE 38.33 next to 36.78 without explanation.
+     **Fixed:** the packet now gives his price, his window and the value rescaled to the close (36.57). The
+     whole-market path is in section 3.
+  8. **F8 (low). Nested EOF.** `xls_biff8` stopped a sheet at the first EOF, including one belonging to an embedded
+     chart substream; the TABLE record was also missing from the pending-STRING allowlist. Neither affects
+     `ie_data.xls`, whose Data sheet has no substream. **Fixed,** with a new synthetic test.
+
+  **Paths the real file never exercises.** It does not use SST CONTINUE, STRING, DIFAT or the mini stream for its
+  Workbook stream. Those paths rest on synthetic tests only.
+
+**Disagreements, all listed:**
+- blind vs tool on two edge statements (above; the tool is right on both);
+- audit findings F1-F8 (above).
+
+No disagreement on any score, count, component, annual row or reconciliation target.
 
 ## 6. Proposed CLAUDE.md text (data-sources section; the Supervisor merges it)
 
@@ -201,7 +261,8 @@ catch-up split; blended robo cash 6.77%.
 >     the file named exactly `ie_data.xls`, never `old_ie_data.xls` or a mirror. Use HTTPS only.
 >   - **Download.** `python3 -I tools/valuation_expected_returns.py --fetch-shiller NEWDIR` downloads it into a new
 >     empty directory and records URL, Last-Modified, size and sha256. Then pass
->     `--shiller NEWDIR/ie_data.xls --shiller-meta NEWDIR/shiller_fetch.json`.
+>     `--shiller NEWDIR/ie_data.xls --shiller-meta NEWDIR/shiller_fetch.json`. The meta file is required: the tool checks
+>     the sha256 and refuses a file dated after the ASOF.
 >   - **Connection resets.** shillerdata.com reset the first four connections on 2026-12-12 (`ws_closed_mid_exchange`)
 >     and answered the fifth. Retry with backoff, and report it if it keeps failing.
 >   - **Earnings and CPI lag.** Earnings lag 2-3 months; the newest row has a single-day price and estimated CPI.

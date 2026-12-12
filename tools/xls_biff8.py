@@ -298,11 +298,15 @@ class Workbook:
         _n, off, _hs, st = hits[0]
         if st != 0:
             raise XlsError(f"sheet {name!r} is not a worksheet (type {st})")
-        recs = []
-        for rec in iter_records(self.wb, off):
+        recs, level = [], 0
+        for rec in iter_records(self.wb, off):  # stop at the EOF matching the sheet BOF
             recs.append(rec)
-            if rec[1] == R_EOF:
-                break
+            if rec[1] == R_BOF:
+                level += 1
+            elif rec[1] == R_EOF:
+                level -= 1
+                if level == 0:
+                    break
         else:
             raise XlsError(f"sheet {name!r} has no EOF")
         if recs[0][1] != R_BOF:
@@ -328,7 +332,7 @@ class Workbook:
                 continue
             if depth != 1:
                 continue
-            if pending is not None and rt not in (R_STRING, 0x04BC, 0x0221, R_CONTINUE):
+            if pending is not None and rt not in (R_STRING, 0x04BC, 0x0221, 0x0236, R_CONTINUE):
                 raise XlsError(f"FORMULA string result at R{pending[0]}C{pending[1]} has no STRING record")
             if rt == R_NUMBER:
                 r, c, _xf, v = struct.unpack_from("<HHHd", b, 0)
@@ -610,6 +614,19 @@ def self_test():
     except XlsError as exc:
         assert "loop" in str(exc)
         n += 1
+    # An embedded substream (chart BOF/EOF) inside a sheet does not end the sheet early.
+    def nested_stream():
+        def bof(dt_):
+            return _rec(R_BOF, struct.pack("<HHHHII", 0x0600, dt_, 0, 0, 0, 6))
+        sheet = (bof(0x10) + _rec(R_NUMBER, struct.pack("<HHHd", 0, 0, 15, 1.0))
+                 + bof(0x20) + _rec(R_NUMBER, struct.pack("<HHHd", 9, 9, 15, 99.0)) + _rec(R_EOF, b"")
+                 + _rec(R_NUMBER, struct.pack("<HHHd", 1, 0, 15, 2.0)) + _rec(R_EOF, b""))
+        nm = b"Data"
+        glob_len = len(bof(5)) + 4 + 8 + len(nm) + 4
+        bs = _rec(R_BOUNDSHEET, struct.pack("<IBBBB", glob_len, 0, 0, len(nm), 0) + nm)
+        return bof(5) + bs + _rec(R_EOF, b"") + sheet
+    assert Workbook(_ole_wrap([("Workbook", nested_stream())])).sheet("Data") == {(0, 0): 1.0, (1, 0): 2.0}
+    n += 1
     # RK decoding
     assert decode_rk((1234 << 2) | 2) == 1234.0
     assert decode_rk((1234 << 2) | 3) == 12.34
